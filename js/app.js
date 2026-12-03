@@ -29,6 +29,12 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 if (st.speed && ![.8, 1, 1.25].includes(st.speed)) st.speed = st.speed < 1 ? .8 : 1.25;
 if (st.heartsDay !== dayStr()) { st.hearts = 5; st.heartsDay = dayStr(); save(); }
 const streakNow = () => (st.lastDay === dayStr() || st.lastDay === yesterday()) ? st.streak : 0;
+/* Avance a media lección: se guarda en cada escena y en cada pregunta, para seguir tras una llamada o si Android cierra la app */
+const setResume = r => { st.resume = Object.assign(r, { t: Date.now() }); save(); };
+const clearResume = id => { if (st.resume && (!id || st.resume.id === id)) { delete st.resume; save(); } };
+const resumeFor = id => { const r = st.resume; return r && r.id === id && Date.now() - r.t < 14 * 864e5 ? r : null; };
+let onHide = null; /* lo define el reproductor o el ejercicio abierto */
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (onHide) onHide(); else Voice.stop(); Music.stop(); } });
 const applyXL = () => document.documentElement.classList.toggle('xl', !!st.xl);
 applyXL();
 
@@ -57,8 +63,9 @@ const Voice = {
     this.stop(); const my = ++this.token;
     let fired = false;
     const done = () => { if (fired || my !== this.token) return; fired = true; Music.duck(false); onend && onend(); };
+    let fellBack = false;
     const fallback = () => {
-      if (my !== this.token) return;
+      if (my !== this.token || fellBack || fired) return; fellBack = true;
       if (!window.speechSynthesis) { done(); return; }
       this.synth = true;
       const u = new SpeechSynthesisUtterance(text); u.lang = 'es-MX'; u.rate = st.speed;
@@ -267,16 +274,23 @@ bind.learn = () => {
 };
 
 function openLesson(L) {
-  const seen = st.lessons[L.id]?.video;
+  const seen = st.lessons[L.id]?.video, r = resumeFor(L.id);
   Sfx.pop();
   const s = sheet(`<div class="center">${delfi('delfi', 'happy')}</div><h2>${esc(L.title)}</h2>
     <p class="muted">${esc(L.unitObj.title)} · Video de ${L.min} min · ${L.quiz.length} ejercicios</p>
-    <button class="btn" data-v>${ic('play')} ${seen ? 'Ver el video otra vez' : 'Ver el video'}</button>
+    ${r ? `<button class="btn green" data-r>${ic('play')} <span>Continuar donde te quedaste<small class="btn-sub">${r.phase === 'video' ? `Video · escena ${r.scene + 1} de ${L.video.length}` : `Práctica · te faltan ${r.queue.length} ejercicios`}</small></span></button>` : ''}
+    <button class="btn ${r ? 'ghost' : ''}" data-v>${ic('play')} ${seen ? 'Ver el video otra vez' : 'Ver el video'}</button>
     <button class="btn ${seen ? 'green' : 'ghost'}" data-q>${ic('learn')} Practicar</button>
     ${L.videos ? `<button class="btn ghost" data-yt>${ic('video')} Videos oficiales (${L.videos.length})</button>` : ''}`);
+  if (r) $('[data-r]', s.el).onclick = () => { s.close(); resumeLesson(r); };
   $('[data-v]', s.el).onclick = () => { s.close(); playVideo(L); };
   $('[data-q]', s.el).onclick = () => { s.close(); startLessonQuiz(L); };
   if (L.videos) $('[data-yt]', s.el).onclick = () => { s.close(); showVideos(L.videos, L.title); };
+}
+function resumeLesson(r) {
+  const L = ALL.find(x => x.id === r.id); if (!L) return clearResume();
+  if (r.phase === 'video') playVideo(L, true, r);
+  else startLessonQuiz(L, r);
 }
 function showVideos(list, title) {
   sheet(`<h2>Videos oficiales</h2><p class="muted">${esc(title)}. Se abren en YouTube; al terminar, regresa a Sincro.</p>
@@ -288,7 +302,7 @@ function lessonFrame() {
   const el = document.createElement('div'); el.className = 'lesson';
   el.innerHTML = `<div class="lesson-top"><button class="icon-btn" data-x aria-label="Salir">${ic('close')}</button><div class="bar"><i></i></div><div class="hearts" data-h></div></div><div class="lesson-body"></div><div class="lesson-foot"></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
-  return { el, body: $('.lesson-body', el), foot: $('.lesson-foot', el), bar: $('.bar i', el), hearts: $('[data-h]', el), x: $('[data-x]', el), close() { Voice.stop(); el.remove(); document.body.style.overflow = ''; $$('.feedback').forEach(f => f.remove()); } };
+  return { el, body: $('.lesson-body', el), foot: $('.lesson-foot', el), bar: $('.bar i', el), hearts: $('[data-h]', el), x: $('[data-x]', el), close() { Voice.stop(); onHide = null; el.remove(); document.body.style.overflow = ''; $$('.feedback').forEach(f => f.remove()); } };
 }
 function sceneHTML(sc) {
   const h = sc.h ? `<h3>${F_(sc.h)}</h3>` : '';
@@ -313,12 +327,12 @@ function sceneHTML(sc) {
 /* Ajusta el tamaño de letra de la escena para que nada se salga de la tarjeta */
 function fitScene(stage) {
   const sc = stage.querySelector('.scene'); if (!sc) return;
-  let fs = Math.max(13, Math.min(24, stage.clientWidth / 34)); sc.style.fontSize = fs + 'px';
-  let guard = 0; while (sc.scrollHeight > sc.clientHeight + 1 && fs > 10 && guard++ < 30) { fs -= .75; sc.style.fontSize = fs + 'px'; }
+  let fs = Math.max(15, Math.min(24, stage.clientWidth / 34)); sc.style.fontSize = fs + 'px';
+  let guard = 0; while (sc.scrollHeight > sc.clientHeight + 1 && fs > 11 && guard++ < 30) { fs -= .75; sc.style.fontSize = fs + 'px'; }
 }
-function playVideo(L, afterQuiz = true) {
-  const F = lessonFrame(); F.hearts.innerHTML = ''; Music.start();
-  let i = 0, playing = true, advanceT;
+function playVideo(L, afterQuiz = true, res = null) {
+  const F = lessonFrame(); F.hearts.innerHTML = ''; if (!res) Music.start();
+  let i = 0, playing = !res, advanceT, spoken = -1;
   const scenes = L.video;
   F.body.innerHTML = `<div class="player">
     <div class="stage" aria-live="polite"></div>
@@ -335,7 +349,7 @@ function playVideo(L, afterQuiz = true) {
   F.foot.innerHTML = `<button class="btn ghost" data-skip>${ic('learn')} Ir a practicar</button>`;
   const stage = $('.stage', F.body), cap = $('.caption', F.body), pp = $('[data-pp]', F.body), dots = $$('.dots i', F.body);
   const spLabel = () => { $('[data-sp]', F.body).textContent = st.speed < 1 ? '🐢 Lenta' : st.speed > 1 ? '🐇 Rápida' : 'Normal'; };
-  const heard = new Set();
+  const heard = new Set(res ? (res.heard || []).filter(k => k !== res.scene) : []); let sceneDone = false;
   spLabel();
   const reveal = f => { const r = $$('.r', stage); const n = r.length; if (!n) return; const k = Math.min(n, 1 + Math.floor(f * n * 1.05)); r.forEach((x, j) => x.classList.toggle('on', j < k)); };
   function show(k, nav) {
@@ -348,21 +362,24 @@ function playVideo(L, afterQuiz = true) {
     cap.innerHTML = esc(sc.say) + (replay ? `<button class="btn small ghost listen" data-listen>${ic('sound')} Escuchar otra vez</button>` : '');
     if (replay) $('[data-listen]', cap).onclick = () => { $('[data-listen]', cap).remove(); playing = true; pp.innerHTML = ic('pause'); heard.delete(i); show(i); };
     if (playing) heard.add(i);
+    setResume({ id: L.id, phase: 'video', scene: i, heard: [...heard] });
     dots.forEach((d, j) => { d.className = j === i ? 'on' : j < i ? 'seen' : ''; });
     F.bar.style.width = (100 * (i + 1) / scenes.length) + '%';
     reveal(0);
-    if (playing) Voice.play(sc.say, { onprogress: reveal, onend: () => { reveal(1); advanceT = setTimeout(() => { if (i < scenes.length - 1) show(i + 1); else end(); }, 900); } });
+    sceneDone = false; spoken = playing ? i : -1;
+    if (playing) Voice.play(sc.say, { onprogress: reveal, onend: () => { reveal(1); sceneDone = true; advanceT = setTimeout(() => { if (!playing) return; if (i < scenes.length - 1) show(i + 1); else end(); }, 900); } });
     else reveal(1);
   }
   function end() {
     playing = false; pp.innerHTML = ic('play');
-    st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true }); save();
+    st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true });
+    setResume({ id: L.id, phase: 'quiz', queue: shuffle(L.quiz).map(q => q.id), doneN: 0, wrong: [], streakQ: 0 });
     F.foot.innerHTML = `<button class="btn green" data-go>${ic('learn')} ¡A practicar!</button>`;
-    $('[data-go]', F.foot).onclick = () => { F.close(); Music.stop(); startLessonQuiz(L); };
+    $('[data-go]', F.foot).onclick = () => { F.close(); Music.stop(); startLessonQuiz(L, resumeFor(L.id)); };
   }
   pp.onclick = () => {
     playing = !playing; pp.innerHTML = ic(playing ? 'pause' : 'play');
-    if (playing) { if (Voice.el.src && !Voice.el.ended && Voice.el.currentTime > 0 || Voice.synth) Voice.resume(); else show(i); }
+    if (playing) { if (sceneDone) { if (i < scenes.length - 1) show(i + 1); else end(); } else if (spoken === i && (Voice.el.src && !Voice.el.ended && Voice.el.currentTime > 0 || Voice.synth)) { Music.start(); Voice.resume(); } else { Music.start(); show(i); } }
     else { clearTimeout(advanceT); Voice.pause(); }
   };
   $('[data-prev]', F.body).onclick = () => { if (!heard.has(i - 1)) { playing = true; pp.innerHTML = ic('pause'); } show(i - 1, true); };
@@ -371,19 +388,28 @@ function playVideo(L, afterQuiz = true) {
   $('[data-sp]', F.body).onclick = () => { st.speed = st.speed === 1 ? .8 : st.speed < 1 ? 1.25 : 1; save(); spLabel(); Voice.el.defaultPlaybackRate = st.speed; Voice.el.playbackRate = st.speed; toast(st.speed < 1 ? 'Voz más lenta' : st.speed > 1 ? 'Voz más rápida' : 'Voz normal'); };
   $('[data-flag]', F.body).onclick = () => { if (playing) pp.click(); openFlag({ lesson: L.id, scene: i + 1, text: scenes[i].h || '' }); };
   $('[data-skip]', F.foot).onclick = () => { F.close(); Music.stop(); st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true }); save(); startLessonQuiz(L); };
-  F.x.onclick = () => { F.close(); Music.stop(); render(); };
+  F.x.onclick = () => { F.close(); Music.stop(); if (st.resume) { st.resume.quit = true; save(); } render(); };
+  onHide = () => { if (playing) pp.click(); };
   const ro = new ResizeObserver(() => fitScene(stage)); ro.observe(stage);
-  show(0);
+  if (res) { pp.innerHTML = ic('play'); show(res.scene); toast('¡Aquí te quedaste! Toca ▶ para seguir.'); }
+  else show(0);
 }
 
 /* ---------------- Motor de ejercicios ---------------- */
-function startLessonQuiz(L) {
+function startLessonQuiz(L, res) {
+  if (res && res.phase === 'quiz') {
+    const byId = new Map(L.quiz.map(q => [q.id, q])); const items = res.queue.map(id => byId.get(id)).filter(Boolean);
+    if (items.length) return runQuiz({ items: L.quiz, queue: items, mode: 'lesson', lesson: L, res });
+  }
   runQuiz({ items: shuffle(L.quiz), mode: 'lesson', lesson: L });
 }
 function runQuiz(opt) {
   const F = lessonFrame();
   const exam = opt.mode === 'exam';
-  const total = opt.items.length; let streakQ = 0, queue = [...opt.items], doneN = 0, firstWrong = new Set(), answers = [], cur, view;
+  const total = opt.items.length; let streakQ = 0, queue = [...(opt.queue || opt.items)], doneN = 0, firstWrong = new Set(), answers = [], cur, view;
+  const R = opt.res; if (R) { doneN = R.doneN || 0; streakQ = R.streakQ || 0; firstWrong = new Set(R.wrong || []); F.bar.style.width = (100 * doneN / total) + '%'; }
+  const keep = (q = []) => { if (opt.mode === 'lesson') setResume({ id: opt.lesson.id, phase: 'quiz', queue: [...q, ...queue].map(x => x.id), doneN, wrong: [...firstWrong], streakQ }); };
+  onHide = () => Voice.stop();
   const t0 = Date.now(); let timerIv;
   const hearts = () => { F.hearts.innerHTML = exam ? `<span class="timer" data-timer></span>` : `${ic('heart')}<span>${st.hearts}</span>`; };
   hearts();
@@ -391,11 +417,11 @@ function runQuiz(opt) {
     const tick = () => { const left = opt.minutes * 60 - Math.floor((Date.now() - t0) / 1000); const el = $('[data-timer]', F.el); if (!el) return clearInterval(timerIv); if (left <= 0) { clearInterval(timerIv); finish(); return; } el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
     tick(); timerIv = setInterval(tick, 1000);
   }
-  F.x.onclick = async () => { Voice.stop(); if (await confirmBox('¿Salir?', exam ? 'Si sales ahora, este simulacro no se guardará.' : 'Tu avance en esta lección no se guardará, pero puedes volver cuando quieras.', 'Sí, salir', 'Seguir aquí')) { clearInterval(timerIv); F.close(); render(); } };
+  F.x.onclick = async () => { Voice.stop(); if (await confirmBox('¿Salir?', exam ? 'Si sales ahora, este simulacro no se guardará.' : 'Tu avance queda guardado: cuando vuelvas, sigues justo aquí.', 'Sí, salir', 'Seguir aquí')) { clearInterval(timerIv); if (opt.mode === 'lesson' && st.resume) { st.resume.quit = true; save(); } F.close(); render(); } };
   function next() {
     $$('.feedback').forEach(f => f.remove());
     if (!queue.length) return finish();
-    cur = queue.shift(); view = renderQ(cur, F, () => { $('[data-check]', F.foot).disabled = !view.ready(); });
+    cur = queue.shift(); keep([cur]); view = renderQ(cur, F, () => { $('[data-check]', F.foot).disabled = !view.ready(); });
     F.foot.innerHTML = `<button class="btn" data-check disabled>${exam ? 'Siguiente' : 'Comprobar'}</button>`;
     $('[data-check]', F.foot).onclick = check;
     if (cur.t === 'match') $('[data-check]', F.foot).style.display = 'none';
@@ -410,6 +436,7 @@ function runQuiz(opt) {
     if (ok) { doneN++; streakQ++; Sfx.ok(); const sel = $('.opt.right, .opt.sel, .num-show', F.body); if (sel) flyStar(sel); if ([3, 5, 8, 12].includes(streakQ)) setTimeout(() => comboBanner(streakQ), 350); }
     else { streakQ = 0; Sfx.bad(); firstWrong.add(cur.id); queue.push(cur); if (opt.mode !== 'free') { st.hearts = Math.max(0, st.hearts - 1); save(); hearts(); setTimeout(() => { F.hearts.classList.add('hit'); Sfx.heart(); setTimeout(() => F.hearts.classList.remove('hit'), 600); }, 250); } }
     F.bar.style.width = (100 * doneN / total) + '%';
+    keep();
     feedback(ok);
   }
   function feedback(ok) {
@@ -446,7 +473,7 @@ function runQuiz(opt) {
     const acc = Math.round(100 * total / (total + firstWrong.size));
     let xp = 10 + (firstWrong.size === 0 ? 5 : 0);
     if (opt.mode === 'lesson') {
-      const L = opt.lesson; const prev = st.lessons[L.id] || {};
+      const L = opt.lesson; const prev = st.lessons[L.id] || {}; clearResume(L.id);
       st.lessons[L.id] = Object.assign(prev, { done: true, best: Math.max(prev.best || 0, acc), times: (prev.times || 0) + 1 });
       if (firstWrong.size === 0) st.medals.perfect = st.medals.perfect || dayStr();
       if (st.hearts < 5) st.hearts++;
@@ -813,6 +840,8 @@ function onboarding(again) {
 
 /* ---------------- Arranque ---------------- */
 render();
-if (!st.onboarded) onboarding(); else if (st.lastDay && st.lastDay !== dayStr()) toast(`¡Bienvenida de vuelta, ${S.userName}!`);
+const autoR = st.onboarded && st.resume && !st.resume.quit && resumeFor(st.resume.id);
+if (autoR) resumeLesson(autoR);
+else if (!st.onboarded) onboarding(); else if (st.lastDay && st.lastDay !== dayStr()) toast(`¡Bienvenida de vuelta, ${S.userName}!`);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 }
