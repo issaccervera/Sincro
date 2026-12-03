@@ -1,0 +1,64 @@
+/* Unidad 13 — Acrobacias (Apéndice 7). */
+SINCRO.units.push({
+  id: 'u13', color: '#16A085', title: 'Acrobacias',
+  desc: 'Grupos A, B, C y P; pareja; posiciones y repetición',
+  lessons: [
+    {
+      id: 'u13l1', title: 'Acrobacias de equipo', min: 5,
+      video: [
+        { v: 'title', h: 'Las acrobacias de equipo', say: 'Biridiana, las acrobacias son espectaculares, y el catálogo es enorme. Aquí te enseño lo que una jueza debe dominar.' },
+        { v: 'bullets', h: '¿Qué es una acrobacia de equipo?', items: ['Desde 4 atletas o más', 'Debe empezar y terminar en el agua', '3 atletas o menos = acrobacia de pareja o acción asistida'], say: 'Una acrobacia de equipo es un elemento que se hace con cuatro atletas o más, y debe empezar y terminar en el agua. Si son tres o menos, es acrobacia de pareja o acción asistida.' },
+        { v: 'table', h: 'Los roles', rows: [['Base (Base-Athlete)', 'Empuja o levanta'], ['Soporte (Support)', 'Se mantiene arriba de la base (3 niveles)'], ['Destacada (Featured / Flyer)', 'La que hace la acrobacia arriba o en el aire'], ['Ayudante (Spotter)', 'Apoyo adicional junto a la construcción']], say: 'Los roles: la base empuja o levanta. El soporte es la atleta que está arriba de las bases en una construcción de tres niveles. La destacada, o flyer, es la que hace la acrobacia arriba o en el aire. Y la ayudante, spotter, da apoyo adicional.' },
+        { v: 'table', h: 'Los 4 grupos (Ap. 7, 1.2)', rows: [['A · Airborne', 'La destacada en el aire (saltos, lanzamientos)'], ['B · Balance', 'Sobre un soporte, conectadas de principio a fin'], ['P · Platform', 'Plataforma estable para posar o actuar'], ['C · Combined', 'Combina características de los otros tres']], say: 'Hay cuatro grupos. A de airborne: la destacada está en el aire. B de balance: sobre un soporte, conectadas de principio a fin. P de plataforma: el equipo forma una base estable donde una o más posan o actúan. Y C de combinado: mezcla características de los otros tres.' },
+        { v: 'calc', h: 'La fórmula del DD (Ap. 7, 1.3)', lines: ['BM + C + S + D + P + R + T + B = DD', 'BM = Marca Base 0.5 · C = Construcción', 'S = Soporte/conexión · D = Dirección', 'P = Posiciones · R = Rotación de la construcción', 'T = Rotación en el aire · B = Bonos'], say: 'El grado de dificultad de una acrobacia es: marca base de cero punto cinco, más construcción, más área de soporte y tipo de conexión, más dirección, más posiciones, más rotación de la construcción, más rotación en el aire, más bonos.' },
+        { v: 'table', h: 'Declaración mínima (Ap. 7, 1.10)', rows: [['Grupo A', 'Construcción + Dirección + Pos 1'], ['Grupo B', 'Construcción + Conexión + Pos 1'], ['Grupo P', 'Construcción + Conexión + Pos 1'], ['Grupo C', 'Construcción + Dirección + Pos 1']], say: 'Y cada acrobacia tiene una declaración mínima obligatoria: en A y C, construcción, dirección y posición uno. En B y P, construcción, tipo de conexión y posición uno. Si falta, marca base.' }
+      ],
+      quiz: [
+        { t: 'num', q: '¿Desde cuántas atletas se considera acrobacia de EQUIPO?', a: 4, x: 'Desde 4 atletas. Con 3 o menos es acrobacia de pareja o acción asistida.', r: 'Ap. 7, 1.1a' },
+        { t: 'match', q: 'Une cada grupo con su significado', p: [['A', 'Airborne (en el aire)'], ['B', 'Balance (equilibrio)'], ['P', 'Platform (plataforma)'], ['C', 'Combined (combinado)']] },
+        { t: 'mc', q: '¿Cuánto vale la Marca Base de una acrobacia de equipo?', o: ['0.1', '0.3', '0.5', '1.0'], a: 2, x: 'BM de todos los grupos: 0.5.', r: 'Ap. 7, 1.3' },
+        { t: 'mc', q: '¿Cómo se llama la atleta que hace la acrobacia arriba o en el aire?', o: ['Base', 'Soporte', 'Destacada (Featured / Flyer)', 'Spotter'], a: 2, x: 'Featured-Athlete, también llamada flyer.', r: 'Ap. 7, 1.1d' },
+        { t: 'mc', q: '¿Qué debe declararse como mínimo en una acrobacia del Grupo B?', o: ['Construcción + Dirección + Pos 1', 'Construcción + Tipo de conexión + Pos 1', 'Solo la posición', 'Construcción y bonos'], a: 1, x: 'Grupos B y P: Construcción + Tipo de conexión + Posición 1. Grupos A y C: Construcción + Dirección + Posición 1.', r: 'Ap. 7, 1.10' },
+        { t: 'tf', q: 'Una acrobacia de equipo debe empezar y terminar en el agua.', a: true, x: '"They must start and finish in the water!"', r: 'Ap. 7, 1.1a' }
+      ]
+    },
+    {
+      id: 'u13l2', title: 'Posiciones, giros y bonos', min: 5,
+      video: [
+        { v: 'title', h: 'Posiciones, giros y bonos', say: 'Ahora lo que revisan los controladores al ver una acrobacia: las posiciones, los giros y los bonos.' },
+        { v: 'bullets', h: 'Altura de las posiciones', items: ['Cabeza arriba: más alto que las RODILLAS', 'Cabeza abajo: más alto que la CINTURA', 'Horizontal o libre: TODO el cuerpo fuera', 'Tolerancia: 45° en cada posición'], say: 'Las posiciones declaradas deben verse claramente y más arriba que: las rodillas si la posición es de cabeza arriba, la cintura si es de cabeza abajo, y todo el cuerpo fuera del agua si es horizontal. Cada posición tiene una tolerancia de cuarenta y cinco grados.' },
+        { v: 'bullets', h: 'Reglas de las posiciones', items: ['Se declaran en el orden en que se hacen', 'Una posición sostenida 2 s sin declarar → MB', 'La posición 2 debe ser DIFERENTE a la 1', 'Captura con la mano: agarre claro (no un toque)'], say: 'Se declaran en el orden en que se hacen. Si una posición se sostiene dos segundos o más sin estar declarada, es marca base. La posición dos debe ser diferente de la uno. Y si se pide captura con la mano, debe ser un agarre claro y controlado, no un toque.' },
+        { v: 'table', h: 'Tolerancias de rotación', rows: [['Twists 360° o más', '180° menos → MB'], ['Twist 180°', 'Sin tolerancia'], ['Saltos mortales (somersaults)', '90° menos → MB'], ['Rotación construcción B y C (360°+)', '90° menos → MB'], ['Rotación construcción P (180°+)', '45° menos → MB']], say: 'Tolerancias: en twists de trescientos sesenta o más, si faltan ciento ochenta grados es marca base. El twist de ciento ochenta no tiene tolerancia. En saltos mortales, si faltan noventa grados antes de sumergirse, marca base. En la rotación de la construcción de grupos B y C, noventa grados; y en plataformas, cuarenta y cinco. Girar de más siempre está permitido.' },
+        { v: 'bullets', h: 'Bonos y dobles', items: ['Máximo 2 bonos diferentes por acrobacia', 'Cada bono una sola vez (salvo indicación)', 'Dos acrobacias IGUALES al mismo tiempo = 1 con bono "Dbl"', 'Dos DIFERENTES al mismo tiempo → MB a las dos'], say: 'Bonos: máximo dos bonos diferentes por acrobacia, y cada uno solo una vez, salvo que se indique. Si dos acrobacias iguales se hacen al mismo tiempo, cuentan como una con bono de doble. Pero si se hacen dos diferentes al mismo tiempo, las dos van a marca base.' }
+      ],
+      quiz: [
+        { t: 'mc', q: 'Una posición de CABEZA ABAJO debe mostrarse más alta que…', o: ['Las rodillas', 'La cintura', 'Los hombros', 'Los tobillos'], a: 1, x: 'Cabeza arriba: rodillas. Cabeza abajo: cintura. Horizontal: todo el cuerpo fuera.', r: 'Ap. 7, 1.5 vii' },
+        { t: 'num', q: '¿Cuántos grados de tolerancia tienen las posiciones declaradas en acrobacias?', a: 45, unit: '°', x: 'Todas las posiciones tienen 45° de tolerancia respecto a lo escrito.', r: 'Ap. 7, 1.5 iii' },
+        { t: 'mc', q: 'Una posición se sostiene 2 segundos o más pero no se declaró. ¿Qué pasa?', o: ['Nada', 'Marca Base', '−2 puntos', 'Se suma como bono'], a: 1, x: 'Cualquier posición sostenida 2 s o más sin declarar = Marca Base.', r: 'Ap. 7, 1.5 viii' },
+        { t: 'mc', q: 'Se declara un twist de 720° y la destacada solo gira 540° hasta la cintura. ¿Qué pasa?', o: ['Es aceptable', 'Marca Base', 'Se juzga en ejecución', 'Se cambia el código'], a: 1, x: 'Faltan 180°: Marca Base. Con 630° sí sería aceptable.', r: 'Ap. 7, 1.8' },
+        { t: 'mc', q: '¿Cuántos bonos diferentes como máximo por acrobacia?', o: ['1', '2', '3', 'Sin límite'], a: 1, x: 'Máximo 2 bonos diferentes por acrobacia.', r: 'Ap. 7, 1.9' },
+        { t: 'mc', q: 'Si dos acrobacias DIFERENTES se hacen al mismo tiempo, ¿qué pasa?', o: ['Se cuentan las dos', 'Bono de doble', 'Marca Base a las dos', 'Solo cuenta la mejor'], a: 2, x: 'No se permiten dos acrobacias diferentes simultáneas: Marca Base a ambas.', r: 'Ap. 7, 1.4e' },
+        { t: 'tf', q: 'En las acrobacias, la Posición 2 puede ser igual a la Posición 1.', a: false, x: 'La Posición 2 debe ser un código diferente al de la Posición 1 (excepto el bono de 3.ª posición).', r: 'Ap. 7, 1.5 ix' }
+      ]
+    },
+    {
+      id: 'u13l3', title: 'No repetir y acrobacias de pareja', min: 5,
+      video: [
+        { v: 'title', h: 'No repetir · Acrobacias de pareja', say: 'Para cerrar acrobacias: la regla de no repetir, y las acrobacias de pareja de los duetos.' },
+        { v: 'table', h: '"No repetir" significa… (Ap. 7, 1.11)', rows: [['Grupo A', 'No repetir posiciones (P1 o P2)'], ['Grupo B', 'No repetir construcción NI tipo de conexión'], ['Grupo C', 'No repetir construcción'], ['Grupo P', 'No repetir construcción, conexión, posiciones NI bonos']], say: 'En una misma rutina, no repetir la misma acrobacia significa: en el grupo A, no repetir las posiciones uno o dos. En el B, no repetir la construcción ni el tipo de conexión o agarre. En el C, no repetir la construcción. Y en el P, no repetir construcción, ni conexión, ni posiciones, ni bonos. La excepción es el bono de tercera posición. Repetir es marca base.' },
+        { v: 'bullets', h: 'Acrobacia de PAREJA', items: ['Solo Dueto y Dueto Mixto', 'Lift (L): la base, bajo el agua, levanta', 'Throw (W): la base lanza al aire', 'Jump (J): la destacada salta desde la base', 'Marca Base: 0.10'], say: 'Las acrobacias de pareja son para dueto y dueto mixto. Hay levantamientos, L, donde la base bajo el agua levanta a la destacada. Lanzamientos, W, donde la base la lanza al aire. Y saltos, J, donde la destacada salta desde la base. Su marca base es cero punto diez.' },
+        { v: 'bullets', h: 'Reglas de pareja', items: ['"Airborne": completamente fuera del agua, de pies a cabeza', 'Throw o Jump: debe verse la desconexión', 'Si no hay desconexión clara → declarar un Lift', '"Crashing": si no está declarado y pasa → MB', 'No repetir el mismo código'], say: 'Cuando dice airborne, la destacada debe estar completamente fuera del agua, desde los dedos hasta la cabeza, al mismo tiempo. En un lanzamiento o salto debe verse la desconexión; si no se logra, hay que declarar un levantamiento. Si la destacada cae sobre la superficie, crashing, sin haberlo declarado, es marca base. Y no se repite el mismo código.' },
+        { v: 'bullets', h: 'Acciones asistidas en pareja', items: ['La destacada se queda cerca de la superficie (no se levanta)', 'Incluye los "boost"', 'NO son acrobacias: son TRANSICIONES', 'Se califican en Impresión Artística'], say: 'Y las acciones asistidas en pareja: la base puede estar bajo el agua o en la superficie, pero la destacada se queda cerca de la superficie, no se levanta. Los boost también lo son. No son acrobacias: son transiciones, y se califican en impresión artística.' }
+      ],
+      quiz: [
+        { t: 'mc', q: 'En el Grupo B, ¿qué NO se puede repetir en la misma rutina?', o: ['Las posiciones', 'La construcción ni el tipo de conexión (agarre)', 'Los bonos', 'La dirección'], a: 1, x: 'Grupo B: no repetir construcción ni tipo de conexión.', r: 'Ap. 7, 1.11' },
+        { t: 'mc', q: 'En el Grupo A, ¿qué NO se puede repetir en la misma rutina?', o: ['La construcción', 'Las posiciones (P1 o P2)', 'La dirección', 'La conexión'], a: 1, x: 'Grupo A: no repetir posiciones, aunque cambie la construcción, la dirección o los bonos.', r: 'Ap. 7, 1.11' },
+        { t: 'match', q: 'Une cada letra de acrobacia de pareja con su tipo', p: [['L', 'Lift (levantamiento)'], ['W', 'Throw (lanzamiento)'], ['J', 'Jump (salto)']] },
+        { t: 'mc', q: '¿Cuánto vale la Marca Base de una acrobacia de pareja?', o: ['0.10', '0.30', '0.50', '1.00'], a: 0, x: 'Pair acrobatics: Base Mark 0.10.', r: 'Ap. 7, 2.1' },
+        { t: 'tf', q: 'Una acción asistida en pareja ("boost") se califica como acrobacia de pareja.', a: false, x: 'Las acciones asistidas son transiciones (Impresión Artística), no acrobacias.', r: 'Ap. 7, 2.5' },
+        { t: 'mc', q: 'En un Throw (W), la destacada no logra separarse claramente de la base. ¿Qué debió declararse?', o: ['Un Jump', 'Un Lift', 'Nada', 'Un Throw igual'], a: 1, x: 'Si no se logra una desconexión clara con la destacada completamente en el aire, debe declararse un Lift.', r: 'Ap. 7, 2.1, 11b' },
+        { t: 'tf', q: 'Un dueto puede hacer dos veces el mismo código de acrobacia de pareja.', a: false, x: 'No se puede repetir el mismo código; repetir = Marca Base.', r: '6.12.11' }
+      ]
+    }
+  ]
+});

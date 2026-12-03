@@ -1,0 +1,45 @@
+/* Glosario inglés → español y notas de verificación. */
+SINCRO.glossary = [
+  ['Artistic Impression (AI)', 'Impresión Artística: panel que califica Coreografía y Musicalidad, Desempeño y Transiciones.'],
+  ['Base Mark (BM)', 'Marca Base: dificultad mínima de un elemento libre. Híbridos y acros de equipo 0.5; acros de pareja 0.10.'],
+  ['Cadence', 'Cadencia: el mismo movimiento hecho por las atletas una tras otra. Se declara una sola vez.'],
+  ['Catch', 'Pausa de control de al menos 1 segundo en la Vertical máxima tras un split aéreo.'],
+  ['Choreography & Musicality (CH/MU)', 'Coreografía y Musicalidad.'],
+  ['Choreography Hybrid', 'Híbrido coreográfico: DD fijo de 1.0.'],
+  ['Coach Card', 'Tarjeta donde se declara la dificultad, el orden y el tema de la rutina.'],
+  ['Connection (C)', 'Conexión: familia de híbridos donde las atletas se unen con las piernas. "+" = 4-10 atletas (+0.10).'],
+  ['Construction', 'Construcción: la "arquitectura" de una acrobacia (bases + soporte + destacada).'],
+  ['Deck movements', 'Movimientos en la orilla: máximo 10 s, dentro del tiempo de la rutina.'],
+  ['Degree of Difficulty (DD)', 'Grado de Dificultad.'],
+  ['Difficulty Technical Controller (DTC)', 'Controlador Técnico de Dificultad. Son 3.'],
+  ['Elements', 'Elementos: TRE, híbridos y acrobacias. Un panel de 5 jueces califica su ejecución.'],
+  ['Execution (Ex)', 'Ejecución.'],
+  ['Factoring', 'Factoreo: ×0.5 si un código lo hace la mitad, ×0.3 si menos de la mitad.'],
+  ['Featured-Athlete / Flyer', 'Destacada: la atleta que hace la acrobacia arriba o en el aire.'],
+  ['Figures', 'Figuras: sesión de 12U y Youth, se califica en décimas.'],
+  ['Hybrid', 'Híbrido: 5 o más movimientos de piernas con apnea intencional (cabeza bajo la cadera).'],
+  ['Major / Obvious / Small error', 'Errores de sincronía: Mayor 3.0, Obvio 0.5, Pequeño 0.1.'],
+  ['Open Free Combination', 'Combinada Libre: rutina por partes, 4 a 10 atletas (12U).'],
+  ['Pair Acrobatic', 'Acrobacia de pareja (duetos): Lift (L), Throw (W), Jump (J).'],
+  ['Pair-assisted action', 'Acción asistida en pareja: la destacada se queda cerca de la superficie. Es transición.'],
+  ['Pattern Change (PC)', 'Cambio de patrón: bono de 0.20, máximo 6 por híbrido, solo equipos.'],
+  ['Performance (EP)', 'Desempeño: presentación, lenguaje corporal, confianza; incluye la caminata.'],
+  ['Referee', 'Árbitro: dirige la sesión, aprueba penalizaciones y resultados.'],
+  ['Spin', 'Rotación en Vertical que sube o baja.'],
+  ['Spotter', 'Ayudante: apoyo adicional junto a la construcción.'],
+  ['Sustained Surface Connection (SuCon)', 'Conexión sostenida en superficie con traslado de 1 m o giro de 180° (Dueto Mixto).'],
+  ['Synchronisation Technical Controller (STC)', 'Controlador Técnico de Sincronización. Son 2.'],
+  ['Technical Required Element (TRE)', 'Elemento Técnico Requerido. Versión A (más difícil) o B.'],
+  ['Thrust', 'Desde Back Pike sumergido, piernas y cadera suben rápido a Vertical.'],
+  ['Transitions (Tr)', 'Transiciones: movimientos que unen los elementos.'],
+  ['Twirl', 'Twist rápido de 180°.'],
+  ['Twist', 'Rotación a altura sostenida sobre el eje largo.'],
+  ['Walk-on', 'Caminata: del punto de salida a la posición inicial. 20 s (solos y dueto de mujeres) o 30 s.']
+];
+
+SINCRO.notes = [
+  'Tiempos 12U/Youth: el art. 10.4.1 dice Solo 2:00, Dueto 2:30, Equipo 3:00 y Combinada 3:00; la tabla del Apéndice 3 dice Dueto 2:10, Dueto Mixto 2:30, Equipo 2:50, Combinada 2:45 y Acrobática Youth 2:30.',
+  'Combinada 12U: el Apéndice 3 pide 1 híbrido de equipo con DD; el Apéndice 5 y el art. 6.16.13 piden 2.',
+  'Thrusts del Apéndice 6: la lista detallada y la tabla resumen (sept. 2026) dan valores distintos a partir de T4 (por ejemplo T6 1.10 contra 1.20, T7 1.50 contra 1.60, T8 1.70 contra 1.90, y T10 solo aparece en la tabla).',
+  'Ejemplo "Routine B" del Apéndice 8: el promedio de obvios (5.3) y la multiplicación de mayores no cuadran; Sincro solo usa el ejemplo "Routine A".'
+];

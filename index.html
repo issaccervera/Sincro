@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sincro</title>
+<meta name="theme-color" content="#1CB0F6">
+<meta name="description" content="Aprende el reglamento de natación artística de World Aquatics, paso a paso.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FD3EA"/><stop offset="1" stop-color="#1C8BC6"/></linearGradient>
+    <linearGradient id="dg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2AA9D8"/><stop offset="1" stop-color="#156FA8"/></linearGradient>
+    <symbol id="delfi" viewBox="0 0 240 190">
+  <ellipse cx="128" cy="180" rx="80" ry="7" fill="#000" opacity=".07"/>
+  <path d="M40 124 C28 110 16 100 4 96 C10 110 16 122 32 132 Z" fill="url(#dg2)"/>
+  <path d="M40 130 C26 136 14 148 8 162 C22 158 34 148 44 136 Z" fill="url(#dg2)"/>
+  <path d="M104 60 C110 38 124 24 142 20 C132 36 130 48 136 58 Z" fill="url(#dg2)"/>
+  <path d="M36 130 C52 96 84 66 124 58 C164 50 198 62 210 86 C214 94 224 98 234 100 C240 102 239 110 231 112 C218 114 206 114 198 118 C180 132 150 138 120 134 C92 131 64 130 36 130 Z" fill="url(#dg)"/>
+  <path d="M60 128 C90 126 116 132 140 130 C166 128 186 120 198 114 C206 112 218 112 228 111 C214 116 204 118 196 122 C178 136 150 142 120 138 C96 136 76 134 60 128 Z" fill="#E9FBFF"/>
+  <path d="M132 128 C138 144 132 160 116 170 C118 154 118 142 118 132 Z" fill="#167EB8"/>
+  <g class="eye"><ellipse cx="184" cy="84" rx="9.5" ry="12" fill="#0B2E4F"/><circle cx="187.5" cy="79" r="3.8" fill="#fff"/><circle cx="181" cy="90" r="1.7" fill="#fff" opacity=".8"/></g>
+  <ellipse cx="194" cy="103" rx="8" ry="5" fill="#FF8FAB" opacity=".75"/>
+  <path d="M204 110 C212 116 222 115 228 110" stroke="#0B2E4F" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <path d="M92 76 C108 64 126 60 142 60" stroke="#fff" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>
+</symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 10.5A5 5 0 0 1 12 22a5 5 0 0 1-5-5.2c0-2.3 1.2-3.8 2.4-5 .2 1.6 1 2.6 2 2.9-.6-3.5.4-6.6.6-12.7z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8 3.1C20 15.8 12 21 12 21z" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9 12z" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5v14l11-7z" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 7" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></symbol>
+    <symbol id="i-learn" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z" fill="currentColor"/><path d="M7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M3 3.5v5h5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-exam" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="14" height="13" rx="2.5" fill="currentColor"/><path d="M17 10l4.5-3v10L17 14z" fill="currentColor"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="app" aria-live="polite">
+  <div class="boot">
+    <p style="font-size:2rem;font-weight:900">Sincro</p>
+    <p>Cargando…</p>
+  </div>
+</div>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+
+<script src="js/core.js"></script>
+<script src="js/delfi.js"></script>
+<script src="js/terms.js"></script>
+<script src="js/illus.js"></script>
+<script src="js/content/u01.js"></script>
+<script src="js/content/u02.js"></script>
+<script src="js/content/u03.js"></script>
+<script src="js/content/u04.js"></script>
+<script src="js/content/u05.js"></script>
+<script src="js/content/u06.js"></script>
+<script src="js/content/u07.js"></script>
+<script src="js/content/u08.js"></script>
+<script src="js/content/u09.js"></script>
+<script src="js/content/u10.js"></script>
+<script src="js/content/u11.js"></script>
+<script src="js/content/u12.js"></script>
+<script src="js/content/u13.js"></script>
+<script src="js/content/u14.js"></script>
+<script src="js/content/u15.js"></script>
+<script src="js/content/u16.js"></script>
+<script src="js/content/glossary.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

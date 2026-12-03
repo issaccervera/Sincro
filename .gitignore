@@ -1,0 +1,4 @@
+audio/*.mp3
+!audio/music.mp3
+.DS_Store
+tools/kokoro/
