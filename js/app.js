@@ -26,6 +26,7 @@ let st;
 try { st = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { st = { ...DEF }; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+if (st.speed && ![.8, 1, 1.25].includes(st.speed)) st.speed = st.speed < 1 ? .8 : 1.25;
 if (st.heartsDay !== dayStr()) { st.hearts = 5; st.heartsDay = dayStr(); save(); }
 const streakNow = () => (st.lastDay === dayStr() || st.lastDay === yesterday()) ? st.streak : 0;
 const applyXL = () => document.documentElement.classList.toggle('xl', !!st.xl);
@@ -72,7 +73,8 @@ const Voice = {
     Music.duck(true);
     Packs.url(text).then(src => {
       if (my !== this.token) return;
-      this.el.src = src; this.el.playbackRate = st.speed;
+      this.el.defaultPlaybackRate = st.speed; this.el.src = src; this.el.playbackRate = st.speed; this.el.preservesPitch = true;
+      this.el.onloadedmetadata = () => { this.el.playbackRate = st.speed; };
       this.el.onended = done; this.el.onerror = fallback;
       this.el.ontimeupdate = () => { if (my === this.token && this.el.duration) onprogress && onprogress(this.el.currentTime / this.el.duration); };
       this.el.play().catch(e => { if (e && e.name === 'NotAllowedError') done(); else fallback(); });
@@ -117,6 +119,30 @@ function sayButton(text) {
   b.onclick = () => { if (b.classList.contains('playing')) { Voice.stop(); b.classList.remove('playing'); return; } $$('.say-btn.playing').forEach(x => x.classList.remove('playing')); b.classList.add('playing'); Voice.play(text, { onend: () => b.classList.remove('playing') }); };
   return b;
 }
+
+/* ---------------- Definiciones al tocar un término ---------------- */
+function openTerm(key, en) {
+  const d = S.defs[key]; if (!d) return; Sfx.pop();
+  const es = (S.terms.find(t => t[0] === (en || key)) || S.terms.find(t => t[0] === key) || [])[1] || '';
+  const pic = d.img ? `<div class="q-img"><img src="img/${esc(d.img)}.png" alt=""></div>` : d.yt ? `<div class="flip" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img src="img/yt/${esc(d.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div>` : '';
+  const q = encodeURIComponent('artistic swimming ' + (en || key));
+  const s = sheet(`<div class="term-head">${delfi('q-delfi', 'wink')}<div><h2>${esc(en || key)}</h2><p class="term-es">${esc(es)}</p></div></div>
+    <p class="term-def">${esc(d.d)}</p>${pic}
+    <div class="gap">${d.yt ? `<a class="btn" href="https://youtu.be/${esc(d.yt)}" target="_blank" rel="noopener">${ic('play')} Ver video oficial</a>` : ''}
+    <a class="btn ${d.yt ? 'ghost' : ''}" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">${ic('video')} Buscar videos en YouTube</a>
+    <a class="btn ghost" href="https://www.google.com/search?tbm=isch&q=${q}" target="_blank" rel="noopener">${ic('star')} Ver imágenes en internet</a>
+    <button class="btn ghost" data-close>Entendido</button></div>`);
+  $('[data-close]', s.el).onclick = s.close;
+  const fl = $('[data-flip]', s.el); if (fl) flipbook(fl);
+}
+function flipbook(el, ms = 900) {
+  const imgs = $$('img', el); let k = 0;
+  const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); imgs[k].classList.remove('on'); k = (k + 1) % imgs.length; imgs[k].classList.add('on'); }, ms);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('.term.has-def'); if (!t) return;
+  e.preventDefault(); e.stopPropagation(); openTerm(t.dataset.term, t.dataset.en);
+}, true);
 
 /* ---------------- Capas (hojas y diálogos) ---------------- */
 function sheet(html, { onclose, dismiss = true } = {}) {
@@ -275,6 +301,11 @@ function sceneHTML(sc) {
     case 'img': return h + `<div class="s-img"><div class="pic"><img src="img/${esc(sc.img)}.png" alt="${esc(sc.h || '')}"></div><div class="cap">${F_(sc.cap || '')}</div></div>`;
     case 'ill': return h + `<div class="s-img"><div class="pic">${S.ill[sc.ill] ? S.ill[sc.ill]() : ''}</div>${sc.cap ? `<div class="cap">${F_(sc.cap)}</div>` : ''}</div>`;
     case 'calc': return h + `<div class="s-calc">${sc.lines.map(l => `<div class="r">${esc(l)}</div>`).join('')}</div>`;
+    case 'icons': return h + `<div class="ic-grid n${sc.cards.length}">${sc.cards.map(c => `<div class="ic-card r" style="--cc:${c.c || '#1CB0F6'}">${c.n !== undefined ? S.pic.number(c.n) : (S.pic[c.p] || '')}${c.b ? `<b>${F_(c.b)}</b>` : ''}<span>${F_(c.t || '')}</span></div>`).join('')}</div>`;
+    case 'photo': return `<div class="s-photo kb"><img src="img/yt/${esc(sc.yt)}_${esc(sc.f || 'sddefault')}.jpg" alt=""></div><div class="s-over">${h}${sc.tag ? `<span class="tag">${F_(sc.tag)}</span>` : ''}</div>`;
+    case 'clip': return `<div class="s-photo flip on-dark" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img src="img/yt/${esc(sc.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div><div class="s-over">${h}<span class="tag">${ic('play')} ${F_(sc.tag || 'Video oficial')}</span><a class="tag yt-link" href="https://youtu.be/${esc(sc.yt)}" target="_blank" rel="noopener">Ver completo</a></div>`;
+    case 'count': return bubbles + h + `<div class="s-big"><b data-count="${sc.n}" data-suf="${esc(sc.suf || '')}">0${esc(sc.suf || '')}</b><span>${F_(sc.small || '')}</span></div>`;
+    case 'vs': return h + `<div class="vs">${[sc.left, sc.right].map((x, j) => `<div class="vs-col r" style="--cc:${x.c || (j ? '#CE82FF' : '#1CB0F6')}">${S.pic[x.p] || ''}<b>${F_(x.t)}</b>${(x.items || []).map(t => `<span>${F_(t)}</span>`).join('')}</div>`).join('<div class="vs-mid">VS</div>')}</div>`;
     case 'dolphin': return bubbles + `<div class="s-delfi">${delfi('', sc.mood || 'wink')}<div class="say"><h3>${F_(sc.h || '')}</h3>${(sc.items || []).map(t => `<p class="r">${F_(t)}</p>`).join('')}${sc.joke ? `<p class="r joke">${esc(sc.joke)}</p>` : ''}</div></div>`;
   }
   return h;
@@ -303,12 +334,20 @@ function playVideo(L, afterQuiz = true) {
     </div></div>`;
   F.foot.innerHTML = `<button class="btn ghost" data-skip>${ic('learn')} Ir a practicar</button>`;
   const stage = $('.stage', F.body), cap = $('.caption', F.body), pp = $('[data-pp]', F.body), dots = $$('.dots i', F.body);
-  const spLabel = () => { $('[data-sp]', F.body).textContent = st.speed < 1 ? 'Lenta' : st.speed > 1 ? 'Rápida' : 'Normal'; };
+  const spLabel = () => { $('[data-sp]', F.body).textContent = st.speed < 1 ? '🐢 Lenta' : st.speed > 1 ? '🐇 Rápida' : 'Normal'; };
+  const heard = new Set();
   spLabel();
   const reveal = f => { const r = $$('.r', stage); const n = r.length; if (!n) return; const k = Math.min(n, 1 + Math.floor(f * n * 1.05)); r.forEach((x, j) => x.classList.toggle('on', j < k)); };
-  function show(k) {
-    clearTimeout(advanceT); i = Math.max(0, Math.min(scenes.length - 1, k)); const sc = scenes[i];
-    stage.innerHTML = `<div class="scene">${sceneHTML(sc)}</div>`; cap.textContent = sc.say; fitScene(stage); if (k) Sfx.whoosh();
+  function show(k, nav) {
+    clearTimeout(advanceT); Voice.stop(); i = Math.max(0, Math.min(scenes.length - 1, k)); const sc = scenes[i];
+    const replay = nav && heard.has(i);
+    if (replay) { playing = false; pp.innerHTML = ic('play'); }
+    stage.innerHTML = `<div class="scene sc-${sc.v}">${sceneHTML(sc)}</div>`; fitScene(stage); if (k) Sfx.whoosh();
+    const fl = $('[data-flip]', stage); if (fl) flipbook(fl, 1100);
+    const cnt = $('[data-count]', stage); if (cnt) { const n = +cnt.dataset.count, t0 = performance.now(); const step = t => { const f = Math.min(1, (t - t0) / 1200); cnt.textContent = Math.round(n * (1 - Math.pow(1 - f, 3))) + cnt.dataset.suf; if (f < 1 && cnt.isConnected) requestAnimationFrame(step); else if (f >= 1) Sfx.pop(); }; requestAnimationFrame(step); }
+    cap.innerHTML = esc(sc.say) + (replay ? `<button class="btn small ghost listen" data-listen>${ic('sound')} Escuchar otra vez</button>` : '');
+    if (replay) $('[data-listen]', cap).onclick = () => { $('[data-listen]', cap).remove(); playing = true; pp.innerHTML = ic('pause'); heard.delete(i); show(i); };
+    if (playing) heard.add(i);
     dots.forEach((d, j) => { d.className = j === i ? 'on' : j < i ? 'seen' : ''; });
     F.bar.style.width = (100 * (i + 1) / scenes.length) + '%';
     reveal(0);
@@ -326,10 +365,10 @@ function playVideo(L, afterQuiz = true) {
     if (playing) { if (Voice.el.src && !Voice.el.ended && Voice.el.currentTime > 0 || Voice.synth) Voice.resume(); else show(i); }
     else { clearTimeout(advanceT); Voice.pause(); }
   };
-  $('[data-prev]', F.body).onclick = () => { playing = true; pp.innerHTML = ic('pause'); show(i - 1); };
-  $('[data-next]', F.body).onclick = () => { if (i === scenes.length - 1) { Voice.stop(); reveal(1); end(); return; } playing = true; pp.innerHTML = ic('pause'); show(i + 1); };
+  $('[data-prev]', F.body).onclick = () => { if (!heard.has(i - 1)) { playing = true; pp.innerHTML = ic('pause'); } show(i - 1, true); };
+  $('[data-next]', F.body).onclick = () => { if (i === scenes.length - 1) { Voice.stop(); reveal(1); end(); return; } if (!heard.has(i + 1)) { playing = true; pp.innerHTML = ic('pause'); } show(i + 1, true); };
   $('[data-cc]', F.body).onclick = e => { st.subs = !st.subs; save(); cap.classList.toggle('off', !st.subs); e.currentTarget.classList.toggle('on', st.subs); };
-  $('[data-sp]', F.body).onclick = () => { st.speed = st.speed === 1 ? .85 : st.speed < 1 ? 1.15 : 1; save(); spLabel(); Voice.el.playbackRate = st.speed; };
+  $('[data-sp]', F.body).onclick = () => { st.speed = st.speed === 1 ? .8 : st.speed < 1 ? 1.25 : 1; save(); spLabel(); Voice.el.defaultPlaybackRate = st.speed; Voice.el.playbackRate = st.speed; toast(st.speed < 1 ? 'Voz más lenta' : st.speed > 1 ? 'Voz más rápida' : 'Voz normal'); };
   $('[data-flag]', F.body).onclick = () => { if (playing) pp.click(); openFlag({ lesson: L.id, scene: i + 1, text: scenes[i].h || '' }); };
   $('[data-skip]', F.foot).onclick = () => { F.close(); Music.stop(); st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true }); save(); startLessonQuiz(L); };
   F.x.onclick = () => { F.close(); Music.stop(); render(); };
@@ -393,7 +432,7 @@ function runQuiz(opt) {
   }
   function heartsOut() {
     const L = opt.lesson || ALL.find(x => x.id === cur.lesson);
-    const keys = L.video.filter(s => s.items || s.rows || s.lines).slice(0, 4);
+    const keys = L.video.filter(s => s.items || s.rows || s.lines || s.cards || s.left).slice(0, 4).map(s => s.cards ? { h: s.h, items: s.cards.map(c => [c.b ?? c.n, c.t].filter(x => x !== undefined && x !== '').join(' · ')) } : s.left ? { h: s.h, items: [s.left, s.right].map(x => x.t + ': ' + (x.items || []).join(', ')) } : s);
     Voice.play(S.extraSpeech[2]);
     const s = sheet(`<div class="center">${delfi('delfi', 'sad')}</div><h2>¡Te quedaste sin corazones!</h2>
       <p class="muted">No pasa nada, ${S.userName}. Repasa estas ideas clave y te los regalo otra vez.</p>
@@ -549,6 +588,13 @@ function viewReview() {
     <button class="li" data-r="quick"><span class="badge" style="background:var(--sea)">${ic('star')}</span><span class="t">Repaso rápido<small>10 preguntas de lo que ya estudiaste</small></span></button>
     <button class="li" data-r="cases"><span class="badge" style="background:#B8336A">${ic('video')}</span><span class="t">Casos con video oficial<small>Mira y reconoce, como en el examen</small></span></button>
   </div>
+  <h3 class="section-title">Herramientas de jueza</h3>
+  <div class="list">
+    <button class="li" data-tool="hybrid"><span class="badge" style="background:var(--purple)">${ic('star')}</span><span class="t">Calculadora de híbridos<small>Arma un híbrido con códigos y ve su DD</small></span></button>
+    <button class="li" data-tool="element"><span class="badge" style="background:var(--blue)">${ic('exam')}</span><span class="t">Calculadora de un elemento<small>5 juezas → quita alta y baja → × DD</small></span></button>
+    <button class="li" data-tool="sync"><span class="badge" style="background:var(--green)">${ic('check')}</span><span class="t">Calculadora de sincronía<small>Pequeños, obvios y mayores de las 2 STC</small></span></button>
+    <button class="li" data-tool="codes"><span class="badge" style="background:#FF9600">${ic('review')}</span><span class="t">Buscador de códigos<small>Todos los códigos de híbridos con su valor</small></span></button>
+  </div>
   <h3 class="section-title">Consultar</h3>
   <div class="list">
     <button class="li" data-r="videos"><span class="badge" style="background:#E53935">${ic('play')}</span><span class="t">Videos oficiales de World Aquatics<small>${allVids.length} videos de figuras y elementos técnicos</small></span></button>
@@ -560,6 +606,7 @@ function viewReview() {
 }
 function glossHTML(f) { f = f.toLowerCase(); return S.glossary.filter(([a, b]) => !f || (a + ' ' + b).toLowerCase().includes(f)).map(([a, b]) => `<div class="gl"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('') || '<p class="muted">No encontré ese término.</p>'; }
 bind.review = () => {
+  $$('[data-tool]').forEach(b => b.onclick = () => ({ hybrid: toolHybrid, element: toolElement, sync: toolSync, codes: toolCodes })[b.dataset.tool]());
   $('[data-search]').oninput = e => { $('[data-gl]').innerHTML = glossHTML(e.target.value); };
   $$('[data-r]').forEach(b => b.onclick = () => {
     const r = b.dataset.r;
@@ -570,6 +617,71 @@ bind.review = () => {
     if (r === 'notes') sheet(`<h2>Puntos a confirmar con tu curso</h2><p class="muted">El reglamento tiene algunas diferencias entre artículos y apéndices. Pregunta en tu curso cuál versión usarán en el examen.</p>${S.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}`);
   });
 };
+
+/* ---------------- Herramientas de jueza (inspiradas en apps profesionales) ---------------- */
+function toolFrame(title) { const F = lessonFrame(); F.bar.parentElement.outerHTML = `<h2 style="flex:1;font-size:1.2rem">${esc(title)}</h2>`; F.hearts.innerHTML = ''; F.x.onclick = () => { F.close(); render(); }; F.foot.remove(); return F; }
+const fmtN = (n, d = 2) => (Math.round(n * 1e4) / 1e4).toFixed(d).replace(/\.?0+$/, m => m.startsWith('.') ? '' : m);
+function toolHybrid() {
+  const F = toolFrame('Calculadora de híbridos'); let fam = 'T', list = [], pc = 0, team = false;
+  const draw = () => {
+    const sum = list.reduce((t, c) => t + c[2], 0) + .5 + (team ? pc * .2 : 0);
+    const warn = [];
+    Object.keys(S.families).forEach(f => { const n = list.filter(c => c[1] === f).length; if (n > 5) warn.push(`Más de 5 declaraciones de ${S.families[f][0]} → Base Mark`); });
+    const tech = {}; list.forEach(c => { const k = c[0].replace('+', ''); tech[k] = (tech[k] || 0) + 1; }); Object.entries(tech).forEach(([k, n]) => { if (n > 2) warn.push(`${k} declarado ${n} veces (máximo 2) → Base Mark`); });
+    if (list.length && list.length < 2) warn.push('Recuerda: un híbrido son 5 o más movimientos con la cabeza abajo.');
+    F.body.innerHTML = `<div class="q-wrap">
+      <div class="dd-box"><small>DD del híbrido</small><b>${fmtN(sum)}</b><span>Base Mark 0.5 + ${list.length} códigos${team && pc ? ` + ${pc} Pattern Change` : ''}</span></div>
+      <div class="decl">${list.length ? list.map((c, i) => `<button class="chip code" style="--fc:${S.families[c[1]][1]}" data-rm="${i}">${esc(c[0])} <small>${fmtN(c[2])}</small> ✕</button>`).join('') : '<p class="muted">Toca los códigos de abajo, en el orden en que se hacen.</p>'}</div>
+      ${warn.map(w => `<div class="note">${esc(w)}</div>`).join('')}
+      <div class="setting"><span>Es equipo (Pattern Change +0.20 c/u, máx. 6)</span><button class="switch ${team ? 'on' : ''}" data-team></button></div>
+      ${team ? `<div class="setting"><span>Pattern Changes: <b>${pc}</b></span><div class="seg"><button data-pc="-1">−</button><button data-pc="1">+</button></div></div>` : ''}
+      <div class="chips">${Object.entries(S.families).map(([k, [n, c]]) => `<button class="chip ${fam === k ? 'on' : ''}" data-fam="${k}" style="${fam === k ? `border-color:${c};color:${c}` : ''}">${k} · ${esc(n)}</button>`).join('')}</div>
+      <div class="code-list">${S.codes.filter(c => c[1] === fam).map(c => `<button class="li" data-add="${esc(c[0])}"><span class="badge" style="background:${S.families[c[1]][1]};width:64px">${esc(c[0])}</span><span class="t">${esc(c[3])}<small>${fmtN(c[2])}</small></span></button>`).join('')}</div>
+      <div class="row"><button class="btn ghost small" data-clear>Borrar todo</button><button class="btn small" data-copy>Copiar declaración</button></div></div>`;
+    $$('[data-fam]', F.body).forEach(b => b.onclick = () => { fam = b.dataset.fam; draw(); });
+    $$('[data-add]', F.body).forEach(b => b.onclick = () => { list.push(S.codes.find(c => c[0] === b.dataset.add)); Sfx.pop(); draw(); });
+    $$('[data-rm]', F.body).forEach(b => b.onclick = () => { list.splice(+b.dataset.rm, 1); draw(); });
+    const tm = $('[data-team]', F.body); tm.onclick = () => { team = !team; draw(); };
+    $$('[data-pc]', F.body).forEach(b => b.onclick = () => { pc = Math.max(0, Math.min(6, pc + +b.dataset.pc)); draw(); });
+    $('[data-clear]', F.body).onclick = () => { list = []; pc = 0; draw(); };
+    $('[data-copy]', F.body).onclick = () => { const t = list.map(c => c[0]).join(' ') + (team && pc ? ` ${pc}PC` : '') + ` = DD ${fmtN(sum)}`; navigator.clipboard?.writeText(t).then(() => toast('Copiado: ' + t), () => toast(t)); };
+  };
+  draw();
+}
+function toolElement() {
+  const F = toolFrame('Calculadora de un elemento'); const sc = [7.5, 8, 7.75, 8.25, 7]; let dd = 2.5, ai = false;
+  const draw = () => {
+    const sorted = [...sc].sort((a, b) => a - b); const mid = sorted.slice(1, 4); const sum = mid.reduce((a, b) => a + b, 0);
+    const hi = sc.indexOf(sorted[4]), lo = sc.indexOf(sorted[0]);
+    F.body.innerHTML = `<div class="q-wrap">
+      <div class="seg" style="align-self:start"><button data-m="0" class="${ai ? '' : 'on'}">Elemento</button><button data-m="1" class="${ai ? 'on' : ''}">Artistic Impression</button></div>
+      <div class="judges">${sc.map((v, i) => `<div class="jcard ${i === hi || i === lo ? 'out' : ''}"><small>Jueza ${i + 1}</small><b>${fmtN(v)}</b><div class="row"><button data-j="${i}" data-d="-0.25">−</button><button data-j="${i}" data-d="0.25">+</button></div></div>`).join('')}</div>
+      ${ai ? '' : `<div class="setting"><span>DD (grado de dificultad): <b>${fmtN(dd)}</b></span><div class="seg"><button data-dd="-0.1">−</button><button data-dd="0.1">+</button></div></div>`}
+      <div class="s-calc" style="min-height:0"><div class="on">Se quitan ${fmtN(sorted[4])} (más alta) y ${fmtN(sorted[0])} (más baja)</div><div class="on">${mid.map(v => fmtN(v)).join(' + ')} = ${fmtN(sum)}</div>${ai ? `<div class="on">Artistic Impression: se queda la suma = ${fmtN(sum)}</div>` : `<div class="on">${fmtN(sum)} ÷ 3 = ${fmtN(sum / 3, 4)}</div><div class="on">${fmtN(sum / 3, 4)} × ${fmtN(dd)} = ${fmtN(sum / 3 * dd, 4)}</div>`}</div></div>`;
+    $$('[data-j]', F.body).forEach(b => b.onclick = () => { const i = +b.dataset.j; sc[i] = Math.max(0, Math.min(10, sc[i] + +b.dataset.d)); draw(); });
+    $$('[data-dd]', F.body).forEach(b => b.onclick = () => { dd = Math.max(.1, Math.round((dd + +b.dataset.dd) * 10) / 10); draw(); });
+    $$('[data-m]', F.body).forEach(b => b.onclick = () => { ai = b.dataset.m === '1'; draw(); });
+  };
+  draw();
+}
+function toolSync() {
+  const F = toolFrame('Calculadora de sincronía'); const c = [[0, 0, 0], [0, 0, 0]]; const names = ['Pequeño (0.1)', 'Obvio (0.5)', 'Mayor (3.0)'], val = [.1, .5, 3];
+  const draw = () => {
+    const avg = [0, 1, 2].map(k => (c[0][k] + c[1][k]) / 2); const tot = avg.reduce((t, a, k) => t + a * val[k], 0);
+    F.body.innerHTML = `<div class="q-wrap"><p class="muted">Anota lo que contó cada controladora (STC). Se promedian y se restan de la calificación de Elementos.</p>
+      ${[0, 1].map(j => `<div class="gl"><b>STC ${j + 1}</b>${[0, 1, 2].map(k => `<div class="setting" style="border:0;padding:4px 0"><span>${names[k]}: <b>${c[j][k]}</b></span><div class="seg"><button data-s="${j},${k},-1">−</button><button data-s="${j},${k},1">+</button></div></div>`).join('')}</div>`).join('')}
+      <div class="dd-box"><small>Se restan de Elementos</small><b>−${fmtN(tot)}</b><span>Promedios: ${avg.map((a, k) => `${fmtN(a)} ${names[k].split(' ')[0].toLowerCase()}${a === 1 ? '' : 's'}`).join(' · ')}</span></div></div>`;
+    $$('[data-s]', F.body).forEach(b => b.onclick = () => { const [j, k, d] = b.dataset.s.split(',').map(Number); c[j][k] = Math.max(0, c[j][k] + d); draw(); });
+  };
+  draw();
+}
+function toolCodes() {
+  const F = toolFrame('Buscador de códigos de híbridos'); let q = '';
+  F.body.innerHTML = `<div class="q-wrap"><input class="search" type="search" placeholder="Busca: T5, spin, knight, conexión…" data-q><div class="code-list" data-res></div></div>`;
+  const res = $('[data-res]', F.body);
+  const draw = () => { const f = q.toLowerCase(); res.innerHTML = S.codes.filter(c => !f || (c[0] + ' ' + c[3] + ' ' + S.families[c[1]][0]).toLowerCase().includes(f)).slice(0, 80).map(c => `<div class="li"><span class="badge" style="background:${S.families[c[1]][1]};width:64px">${esc(c[0])}</span><span class="t">${esc(c[3])}<small>${esc(S.families[c[1]][0])} · DD ${fmtN(c[2])}</small></span></div>`).join('') || '<p class="muted">No encontré ese código.</p>'; };
+  $('[data-q]', F.body).oninput = e => { q = e.target.value; draw(); }; draw();
+}
 
 /* ---------------- Examen (pestaña) ---------------- */
 function viewExam() {
@@ -610,7 +722,7 @@ function viewMe() {
   <div class="gap">
     <div class="setting">Tamaño de letra<div class="seg"><button data-xl="0" class="${st.xl ? '' : 'on'}">Grande</button><button data-xl="1" class="${st.xl ? 'on' : ''}">Muy grande</button></div></div>
     <div class="setting">Leer las preguntas en voz alta automáticamente<button class="switch ${st.autoRead ? 'on' : ''}" data-sw="autoRead" aria-label="Lectura automática"></button></div>
-    <div class="setting">Velocidad de la voz<div class="seg">${[[.85, 'Lenta'], [1, 'Normal'], [1.15, 'Rápida']].map(([v, t]) => `<button data-sp="${v}" class="${st.speed === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="setting">Velocidad de la voz<div class="seg">${[[.8, 'Lenta'], [1, 'Normal'], [1.25, 'Rápida']].map(([v, t]) => `<button data-sp="${v}" class="${st.speed === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <div class="setting">Subtítulos en los videos<button class="switch ${st.subs ? 'on' : ''}" data-sw="subs" aria-label="Subtítulos"></button></div>
     <div class="setting">Música suave<button class="switch ${st.music ? 'on' : ''}" data-sw="music" aria-label="Música"></button></div>
     <div class="setting">Efectos de sonido<button class="switch ${st.sfx !== false ? 'on' : ''}" data-sw="sfx" aria-label="Efectos de sonido"></button></div>

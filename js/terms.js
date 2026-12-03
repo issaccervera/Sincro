@@ -48,7 +48,14 @@ SINCRO.fmt = (function () {
       used.add(m);
       const base = es.split(/[(/]/)[0].trim().toLowerCase();
       if (base.length > 3 && low.includes(base)) return m; /* ya está en español en el mismo texto */
-      return `<span class="term"><span>${m}</span><small>(${esc(es)})</small></span>`;
+      const k = SINCRO.defKey ? SINCRO.defKey(m) : null;
+      return k ? `<span class="term has-def" role="button" tabindex="0" data-term="${esc(k)}" data-en="${esc(m)}"><span>${m}</span><small>(${esc(es)}) ⓘ</small></span>` : `<span class="term"><span>${m}</span><small>(${esc(es)})</small></span>`;
     });
   };
 })();
+
+/* Variantes que comparten definición */
+SINCRO.defKey = function (m) {
+  const alias = { 'Walkout Front': 'Walkout', 'Walkout Back': 'Walkout', 'Difficulty Technical Controllers': 'Difficulty Technical Controller', 'Synchronisation Technical Controllers': 'Synchronisation Technical Controller', 'Technical Required Elements': 'Technical Required Element', 'Hybrids': 'Hybrid', 'Pair Acrobatics': 'Pair Acrobatic', 'walk-on': 'Walk-on', 'Free Combination': 'Open Free Combination', 'Surface Split': 'Split', 'Half Twist': 'Twist', 'Full Twist': 'Twist' };
+  const k = alias[m] || m; return SINCRO.defs && SINCRO.defs[k] ? k : null;
+};
