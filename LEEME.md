@@ -24,7 +24,12 @@ App web para que Biridiana estudie la **Parte 7 del Reglamento de Competencia de
 
 ## Corregir contenido
 
-Cada unidad vive en `js/content/uNN.js` y los nombres en español de los términos en `js/terms.js`. Al cambiar un texto hablado, vuelve a generar su voz (requiere `pip install kokoro-onnx soundfile num2words` y los archivos `kokoro-v1.0.onnx` y `voices-v1.0.bin` en `tools/kokoro/`):
+Cada unidad vive en `js/content/uNN.js` y los nombres en español de los términos en `js/terms.js`. Además:
+
+- `js/content/videos_b1.js` y `videos_b234.js`: los videos visuales de cada lección.
+- `js/content/zq_b234.js`: preguntas extra tipo examen de las unidades 5 a 16 (se agregan al final de cada lección).
+- `js/content/vcases.js`: "Juzga con video", 36 casos con los videos oficiales (figuras 12U/Youth y TRE) y su generador de preguntas.
+- El plan intensivo (`examPlan` en `js/app.js`) reparte las lecciones pendientes entre los días que faltan al examen, en el orden de `PRIORITY`. Al cambiar un texto hablado, vuelve a generar su voz (requiere `pip install kokoro-onnx soundfile num2words` y los archivos `kokoro-v1.0.onnx` y `voices-v1.0.bin` en `tools/kokoro/`):
 
 ```
 node tools/extract.js . tools/texts.json

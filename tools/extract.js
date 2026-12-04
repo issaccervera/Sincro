@@ -13,6 +13,9 @@ for (const u of S.units) for (const L of u.lessons) {
   L.video.forEach(s => add(s.say, u.id));
   L.quiz.forEach(q => { add(S.questionSpeech(q), u.id); if (q.x) add(q.x, u.id); });
 }
+/* casos con video: un paquete de audio por cada 3 casos, para que cargue rápido */
+const vcPack = q => 'vc' + String(Math.floor(S.vcases.findIndex(c => c.yt === q.vcase) / 3)).padStart(2, '0');
+for (const q of S.caseQs || []) { add(S.questionSpeech(q), vcPack(q)); if (q.x) add(q.x, vcPack(q)); }
 const out = [...texts].map(([t, u]) => ({ h: S.hash(t), text: t, u }));
 fs.writeFileSync(process.argv[3], JSON.stringify(out, null, 1));
 const nq = S.units.flatMap(u => u.lessons.flatMap(L => L.quiz)).length;

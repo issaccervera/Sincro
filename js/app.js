@@ -14,7 +14,7 @@ const dayStr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() +
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); };
 const ALL = S.units.flatMap(u => u.lessons.map(L => Object.assign(L, { unitObj: u })));
 const ALLQ = ALL.flatMap(L => L.quiz);
-const QBYID = Object.fromEntries(ALLQ.map(q => [q.id, q]));
+const QBYID = Object.fromEntries(ALLQ.concat(S.caseQs || []).map(q => [q.id, q]));
 const EMBED = window.top === window; /* dentro de otra página (vista previa) los videos se abren en YouTube */
 const KICON = { mc: 'star', tf: 'check', fill: 'learn', img: 'video', yt: 'video', match: 'review', order: 'exam', num: 'exam' };
 const KIND = { mc: 'Elige la respuesta', tf: '¿Verdadero o falso?', fill: 'Completa la frase', img: 'Mira el dibujo', yt: 'Mira el video oficial', match: 'Une las parejas', order: 'Ordena los pasos', num: 'Escribe el número' };
@@ -148,6 +148,8 @@ function flipbook(el, ms = 900) {
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('.term.has-def'); if (!t) return;
+  /* en una opción sin contestar, tocar = elegir la respuesta; la definición se abre ya contestada */
+  if (t.closest('.opt') && !t.closest('.locked-opts') && !t.closest('.match .done')) return;
   e.preventDefault(); e.stopPropagation(); openTerm(t.dataset.term, t.dataset.en);
 }, true);
 
@@ -186,6 +188,23 @@ const doneLessons = () => ALL.filter(L => st.lessons[L.id] && st.lessons[L.id].d
 const nextLesson = () => ALL.find(L => !(st.lessons[L.id] && st.lessons[L.id].done)) || ALL[ALL.length - 1];
 const accuracy = () => { let ok = 0, bad = 0; for (const k in st.qstats) { ok += st.qstats[k].ok; bad += st.qstats[k].bad; } return ok + bad ? Math.round(100 * ok / (ok + bad)) : 0; };
 const daysToExam = () => { const [y, m, d] = S.examDate.split('-').map(Number); const t = new Date(y, m - 1, d); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 864e5); };
+/* Plan intensivo: reparte las lecciones pendientes entre los días que faltan, en orden de importancia para el examen */
+const PRIORITY = ['u04', 'u05', 'u06', 'u12', 'u13', 'u10', 'u11', 'u16', 'u03', 'u07', 'u08', 'u09', 'u02', 'u01', 'u14', 'u15'];
+const PLAN_CAP = 7;
+function examPlan() {
+  const dte = daysToExam(); if (dte < 1 || dte > 40) return null;
+  const today = dayStr();
+  const order = PRIORITY.flatMap(u => ALL.filter(L => L.unitObj.id === u)).concat(ALL.filter(L => !PRIORITY.includes(L.unitObj.id)));
+  const pending = order.filter(L => !st.lessons[L.id]?.done);
+  const doneToday = order.filter(L => st.lessons[L.id]?.first === today);
+  const studyDays = Math.max(1, dte - 1); /* el día antes del examen es de simulacro */
+  const overflow = dte === 1 ? pending.length : Math.max(0, pending.length + doneToday.length - PLAN_CAP * studyDays);
+  const quick = overflow ? pending.slice(pending.length - overflow) : [];
+  const main = pending.slice(0, pending.length - overflow);
+  const per = dte === 1 ? 0 : Math.min(PLAN_CAP, Math.ceil((main.length + doneToday.length) / studyDays));
+  const todo = main.slice(0, Math.max(0, per - doneToday.length));
+  return { dte, per, today: doneToday.concat(todo), doneToday, todo, pending, quick, last: dte === 1, studyDays };
+}
 const MEDALS = [
   { id: 'first', t: 'Primera lección', ok: () => doneLessons().length >= 1 },
   { id: 'perfect', t: 'Lección perfecta', ok: () => !!st.medals.perfect },
@@ -242,16 +261,34 @@ const bind = {};
 
 /* ---------------- Aprender ---------------- */
 function shade(hex, k = .78) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [f(n >> 16), f(n >> 8 & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+function planHTML(P) {
+  const item = (L, done, quick) => `<button class="plan-item ${done ? 'done' : ''}" data-go="${L.id}"><span class="dot" style="--c:${L.unitObj.color}">${ic(done ? 'check' : quick ? 'learn' : 'play')}</span><span class="t">${esc(L.title)}<small>${esc(L.unitObj.title)}${quick ? ' · solo práctica rápida' : ''}</small></span></button>`;
+  const quickBox = P.quick.length ? `<details class="plan-quick"><summary>${ic('learn')} ${P.last ? 'Lecciones que faltan' : 'Si te sobra tiempo'} · ${P.quick.length} de menor peso, <b>solo práctica</b></summary><div class="plan-list">${P.quick.map(L => item(L, false, true)).join('')}</div></details>` : '';
+  if (P.last) return `<section class="plan"><div class="plan-head">${ic('exam')}<div><b>¡Mañana es tu examen!</b><small>Hoy toca simulacro y repaso, nada nuevo pesado.</small></div></div>
+    <div class="plan-list"><button class="plan-item" data-plan="exam"><span class="dot" style="--c:#CE82FF">${ic('exam')}</span><span class="t">Simulacro completo<small>30 preguntas · 40 minutos</small></span></button>
+    <button class="plan-item" data-plan="wrong"><span class="dot" style="--c:#FF4B4B">${ic('review')}</span><span class="t">Repasa tus errores<small>Las preguntas que más te han costado</small></span></button>
+    <button class="plan-item" data-plan="vcases"><span class="dot" style="--c:#B8336A">${ic('video')}</span><span class="t">Juzga con video<small>Casos prácticos con los videos oficiales</small></span></button></div>${quickBox}</section>`;
+  const n = P.today.length, d = P.doneToday.length, half = Math.ceil(n / 2);
+  const pct = n ? Math.round(100 * Math.min(d, n) / n) : 100;
+  const list = P.today.map((L, k) => (k === 0 ? `<div class="plan-part">${ic('star')} Mañana</div>` : k === half ? `<div class="plan-part">${ic('star')} Noche</div>` : '') + item(L, P.doneToday.includes(L))).join('');
+  return `<section class="plan"><div class="plan-head">${ic('flame')}<div><b>Plan intensivo para el examen</b><small>Faltan ${P.dte} días · ${P.per} lecciones al día, primero lo que más pesa</small></div></div>
+    <div class="plan-prog"><div class="bar"><i style="width:${pct}%"></i></div><b>${Math.min(d, n)} de ${n}</b></div>
+    ${d >= n ? `<div class="note">${ic('crown')} ¡Cumpliste el plan de hoy! Si quieres más, adelanta la siguiente o haz un caso con video.</div>` : ''}
+    <div class="plan-list">${list}</div>
+    <button class="plan-item" data-plan="vcases"><span class="dot" style="--c:#B8336A">${ic('video')}</span><span class="t">Caso del día: juzga con video<small>Mira una rutina oficial y contesta como jueza</small></span></button>
+    ${quickBox}</section>`;
+}
 function viewLearn() {
-  const nl = nextLesson(); const today = st.days[dayStr()]?.lessons.length || 0; const dte = daysToExam();
+  const P = examPlan();
+  const nl = P && P.todo[0] ? P.todo[0] : nextLesson(); const today = st.days[dayStr()]?.lessons.length || 0; const dte = daysToExam();
   const greet = doneLessons().length ? `¡Hola, ${S.userName}! Hoy toca: <b>${esc(nl.title)}</b>.` : `¡Hola, ${S.userName}! Soy Delfi. Empecemos por la primera lección.`;
   let html = `<section class="hero">${delfi('delfi', doneLessons().length ? 'wink' : 'happy')}<div class="bubble">${greet}<br><span class="muted" style="font-size:.9rem">${esc(pick(S.homeJokes))}</span></div></section>
   <section class="goal">
     <div class="row"><button class="btn" data-go="${nl.id}">${ic('play')} ${doneLessons().length ? 'Continuar' : 'Empezar'}</button></div>
-    <div class="goal-row">
+    ${P ? planHTML(P) : `<div class="goal-row">
       <div class="goal-pill ${today >= 1 ? 'done' : ''}"><span class="dot">${today >= 1 ? ic('check') : '1'}</span>Lección de la mañana</div>
       <div class="goal-pill ${today >= 2 ? 'done' : ''}"><span class="dot">${today >= 2 ? ic('check') : '2'}</span>Lección de la noche</div>
-    </div>
+    </div>`}
     ${dte >= 0 ? `<div class="countdown">${ic('flame')}${dte === 0 ? '<b>¡Hoy es tu examen!</b> ¡Mucho éxito!' : `<span>Faltan <b>${dte}</b> ${dte === 1 ? 'día' : 'días'} para tu examen</span>`}</div>` : ''}
   </section>`;
   S.units.forEach((u, ui) => {
@@ -270,6 +307,7 @@ function viewLearn() {
 }
 bind.learn = () => {
   $$('[data-go]').forEach(b => b.onclick = () => openLesson(ALL.find(L => L.id === b.dataset.go)));
+  $$('[data-plan]').forEach(b => b.onclick = () => { const k = b.dataset.plan; if (k === 'exam') { tab = 'exam'; render(); scrollTo(0, 0); } else if (k === 'wrong') { const w = shuffle(wrongQs()).slice(0, 12); if (!w.length) return toast('¡No tienes errores pendientes! Muy bien.'); runQuiz({ items: w, mode: 'review' }); } else if (k === 'vcases') videoCases(); });
   const cur = $('.node.current'); if (cur && doneLessons().length && !bind._scrolled) { bind._scrolled = true; setTimeout(() => cur.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); }
 };
 
@@ -459,7 +497,8 @@ function runQuiz(opt) {
   }
   function heartsOut() {
     const L = opt.lesson || ALL.find(x => x.id === cur.lesson);
-    const keys = L.video.filter(s => s.items || s.rows || s.lines || s.cards || s.left).slice(0, 4).map(s => s.cards ? { h: s.h, items: s.cards.map(c => [c.b ?? c.n, c.t].filter(x => x !== undefined && x !== '').join(' · ')) } : s.left ? { h: s.h, items: [s.left, s.right].map(x => x.t + ': ' + (x.items || []).join(', ')) } : s);
+    const vc = cur.vcase && S.vcases.find(c => c.yt === cur.vcase);
+    const keys = vc ? [{ h: vc.name + ' · ' + vc.cat, items: ['DD ' + vc.dd.toFixed(1), ...vc.steps] }] : !L ? [] : L.video.filter(s => s.items || s.rows || s.lines || s.cards || s.left).slice(0, 4).map(s => s.cards ? { h: s.h, items: s.cards.map(c => [c.b ?? c.n, c.t].filter(x => x !== undefined && x !== '').join(' · ')) } : s.left ? { h: s.h, items: [s.left, s.right].map(x => x.t + ': ' + (x.items || []).join(', ')) } : s);
     Voice.play(S.extraSpeech[2]);
     const s = sheet(`<div class="center">${delfi('delfi', 'sad')}</div><h2>¡Te quedaste sin corazones!</h2>
       <p class="muted">No pasa nada, ${S.userName}. Repasa estas ideas clave y te los regalo otra vez.</p>
@@ -470,10 +509,12 @@ function runQuiz(opt) {
   function finish() {
     clearInterval(timerIv); Voice.stop(); $$('.feedback').forEach(f => f.remove());
     if (exam) return examResult(F, opt, answers);
+    if (opt.onDone) opt.onDone(firstWrong);
     const acc = Math.round(100 * total / (total + firstWrong.size));
     let xp = 10 + (firstWrong.size === 0 ? 5 : 0);
     if (opt.mode === 'lesson') {
       const L = opt.lesson; const prev = st.lessons[L.id] || {}; clearResume(L.id);
+      if (!prev.done) prev.first = dayStr();
       st.lessons[L.id] = Object.assign(prev, { done: true, best: Math.max(prev.best || 0, acc), times: (prev.times || 0) + 1 });
       if (firstWrong.size === 0) st.medals.perfect = st.medals.perfect || dayStr();
       if (st.hearts < 5) st.hearts++;
@@ -508,7 +549,7 @@ function confetti() {
 
 /* Cada tipo de pregunta devuelve { ready, check, lock, given } */
 function renderQ(q, F, changed) {
-  const pic = q.hint && S.ill[q.hint] ? `<div class="q-img">${S.ill[q.hint]()}${q.cap ? `<div class="q-img-cap">${F_(q.cap)}</div>` : ''}</div>` : '';
+  const pic = q.photo ? `<div class="q-photo"><img src="img/yt/${esc(q.photo)}_sddefault.jpg" alt="Cuadro del video oficial"><a class="btn ghost small" href="https://youtu.be/${esc(q.photo)}" target="_blank" rel="noopener">${ic('video')} Ver el video otra vez</a></div>` : q.hint && S.ill[q.hint] ? `<div class="q-img">${S.ill[q.hint]()}${q.cap ? `<div class="q-img-cap">${F_(q.cap)}</div>` : ''}</div>` : '';
   F.body.innerHTML = `<div class="q-wrap"><div class="q-kind">${ic(KICON[q.t] || 'star')}${esc(KIND[q.t] || '')}</div>
     <div class="q-head">${delfi('q-delfi', 'think')}<div class="q-bubble">${q.c ? `<div class="q-ctx">${F_(q.c)}</div>` : ''}<div class="q-text"></div><div class="q-tools"></div></div></div>${pic}<div data-area></div></div>`;
   const qt = $('.q-text', F.body), area = $('[data-area]', F.body);
@@ -575,8 +616,25 @@ function renderQ(q, F, changed) {
 }
 
 /* ---------------- Examen ---------------- */
+/* Juzga con video: un caso = una rutina oficial + 4 preguntas de jueza sobre ella */
+const vcDone = () => S.vcases.filter(c => (st.vcases || {})[c.yt]).length;
+function videoCases(yt) {
+  st.vcases = st.vcases || {};
+  const c = yt ? S.vcases.find(x => x.yt === yt) : S.vcases.map((x, i) => [x, (st.vcases[x.yt] || 0) * 100 + ((i * 7 + dayStr().length + Object.keys(st.vcases).length * 5) % 36)]).sort((a, b) => a[1] - b[1])[0][0];
+  const qs = S.caseQsFor(c.yt); const by = k => qs.find(q => q.k === k);
+  const rest = shuffle(qs.filter(q => !['name', 'judge'].includes(q.k))).slice(0, 2);
+  const items = [by('name'), ...rest, by('judge')].filter(Boolean);
+  const kind = c.kind === 'tre' ? 'Rutina técnica · elemento requerido' : 'Sesión de Figuras';
+  Sfx.pop();
+  const s = sheet(`<h2>${ic('video')} Juzga con video</h2>
+    <p class="muted">${esc(kind)}. Mira el video oficial con ojos de jueza: posición de inicio, cada movimiento y cómo termina. Luego contestas ${items.length} preguntas.</p>
+    <div class="q-photo big">${EMBED ? `<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(c.yt)}?rel=0&playsinline=1" title="Video oficial" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : `<img src="img/yt/${esc(c.yt)}_sddefault.jpg" alt="Cuadro del video oficial">`}</div>
+    <a class="btn ${EMBED ? 'ghost small' : ''}" href="https://youtu.be/${esc(c.yt)}" target="_blank" rel="noopener" data-watch>${ic('play')} ${EMBED ? 'Abrir en YouTube' : 'Ver el video oficial'}</a>${EMBED ? '' : '<p class="muted center" style="font-size:.9rem">Se abre en YouTube. Al terminar, regresa a Sincro.</p>'}
+    <button class="btn green" data-go>${ic('exam')} ¡Listo, a juzgar!</button>`);
+  $('[data-go]', s.el).onclick = () => { s.close(); runQuiz({ items, mode: 'review', onDone: () => { st.vcases[c.yt] = (st.vcases[c.yt] || 0) + 1; save(); } }); };
+}
 function buildExam(n) {
-  const pool = ALLQ.filter(q => ['mc', 'tf', 'fill', 'img', 'num'].includes(q.t));
+  const pool = ALLQ.filter(q => ['mc', 'tf', 'fill', 'img', 'num'].includes(q.t)).concat((S.caseQs || []).filter(q => q.k === 'judge' || q.k === 'part'));
   const byUnit = {}; pool.forEach(q => (byUnit[q.unit] = byUnit[q.unit] || []).push(q));
   const out = []; const units = Object.keys(byUnit);
   let k = 0; const bags = Object.fromEntries(units.map(u => [u, shuffle(byUnit[u])]));
@@ -604,7 +662,7 @@ function examResult(F, opt, answers) {
 }
 
 /* ---------------- Repasar ---------------- */
-const wrongQs = () => ALLQ.filter(q => { const r = st.qstats[q.id]; return r && r.box <= 2 && r.bad > 0; });
+const wrongQs = () => ALLQ.concat(S.caseQs || []).filter(q => { const r = st.qstats[q.id]; return r && r.box <= 2 && r.bad > 0; });
 function viewReview() {
   const w = wrongQs().length;
   const allVids = ALL.flatMap(L => (L.videos || []));
@@ -639,7 +697,7 @@ bind.review = () => {
     const r = b.dataset.r;
     if (r === 'wrong') { const w = shuffle(wrongQs()).slice(0, 10); if (!w.length) return toast('¡No tienes errores pendientes! Muy bien.'); runQuiz({ items: w, mode: 'review' }); }
     if (r === 'quick') { const src = doneLessons().length ? doneLessons().flatMap(L => L.quiz) : ALLQ; runQuiz({ items: shuffle(src).slice(0, 10), mode: 'review' }); }
-    if (r === 'cases') runQuiz({ items: shuffle(ALLQ.filter(q => q.t === 'yt')), mode: 'review' });
+    if (r === 'cases') videoCases();
     if (r === 'videos') showVideos(ALL.flatMap(L => L.videos || []), 'Figuras y Elementos Técnicos Requeridos');
     if (r === 'notes') sheet(`<h2>Puntos a confirmar con tu curso</h2><p class="muted">El reglamento tiene algunas diferencias entre artículos y apéndices. Pregunta en tu curso cuál versión usarán en el examen.</p>${S.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}`);
   });
@@ -718,6 +776,7 @@ function viewExam() {
   <div class="list">
     <button class="li" data-x="exam"><span class="badge" style="background:var(--sea)">${ic('exam')}</span><span class="t">Simulacro completo<small>30 preguntas de todo el reglamento · 40 minutos</small></span></button>
     <button class="li" data-x="mini"><span class="badge" style="background:var(--green)">${ic('exam')}</span><span class="t">Simulacro corto<small>15 preguntas · 20 minutos</small></span></button>
+    <button class="li" data-x="vcases"><span class="badge" style="background:#FF9600">${ic('video')}</span><span class="t">Juzga con video<small>Mira una rutina oficial y contesta como jueza · ${vcDone()} de ${S.vcases.length} casos vistos</small></span></button>
     <button class="li" data-x="cases"><span class="badge" style="background:#B8336A">${ic('video')}</span><span class="t">Casos prácticos<small>"Tú eres la jueza": situaciones y videos, con explicación</small></span></button>
   </div>
   <h3 class="section-title">Tus últimos simulacros</h3>
@@ -727,7 +786,8 @@ bind.exam = () => $$('[data-x]').forEach(b => b.onclick = () => {
   const k = b.dataset.x;
   if (k === 'exam') runQuiz({ items: buildExam(30), mode: 'exam', examKind: 'exam', minutes: 40 });
   if (k === 'mini') runQuiz({ items: buildExam(15), mode: 'exam', examKind: 'mini', minutes: 20 });
-  if (k === 'cases') runQuiz({ items: shuffle(ALL.filter(L => L.unitObj.id === 'u16').flatMap(L => L.quiz).concat(ALLQ.filter(q => q.t === 'yt' && q.unit !== 'u16'))).slice(0, 14), mode: 'review' });
+  if (k === 'cases') runQuiz({ items: shuffle(ALL.filter(L => L.unitObj.id === 'u16').flatMap(L => L.quiz).concat(ALLQ.filter(q => q.t === 'yt' && q.unit !== 'u16'), (S.caseQs || []).filter(q => q.k === 'judge'))).slice(0, 14), mode: 'review' });
+  if (k === 'vcases') videoCases();
 });
 
 /* ---------------- Yo ---------------- */

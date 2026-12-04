@@ -25,15 +25,18 @@ window.SINCRO = {
     if (this._prepared) return; this._prepared = true;
     for (const u of this.units) for (const L of u.lessons) L.quiz.forEach((q, i) => {
       q.id = L.id + '#' + i; q.lesson = L.id; q.unit = u.id;
+      this.shuffleOpts(q);
+    });
+  },
+  shuffleOpts(q) {
       if (!['mc', 'fill', 'img', 'yt'].includes(q.t)) return;
-      let seed = parseInt(this.hash(q.q), 16);
+      let seed = parseInt(this.hash(q.q + (q.vcase || '')), 16);
       const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
       const idx = q.o.map((_, k) => k);
       for (let k = idx.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [idx[k], idx[j]] = [idx[j], idx[k]]; }
       const right = q.o[q.a];
       q.o = idx.map(k => q.o[k]);
       q.a = q.o.indexOf(right);
-    });
   },
   praise: ['¡Muy bien!', '¡Excelente!', '¡Eso es!', '¡Perfecto!', '¡Así se hace!', '¡Bravo, Biridiana!', '¡Correctísimo!', '¡Qué bárbara!', '¡Diez de diez!', '¡Toma!'],
   oops: ['Casi, casi…', 'Uy, por poquito', 'No pasa nada', 'Ánimo, a la próxima', 'Respira y seguimos'],

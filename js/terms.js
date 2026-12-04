@@ -40,9 +40,17 @@ SINCRO.fmt = (function () {
   const list = [...SINCRO.terms].sort((a, b) => b[0].length - a[0].length);
   const re = new RegExp('(?<![\\wÁÉÍÓÚáéíóúñ-])(' + list.map(t => t[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\wÁÉÍÓÚáéíóúñ])', 'g');
   const map = Object.fromEntries(list.map(([en, es]) => [en, es]));
+  /* Nombres completos de figuras y TRE: se muestran enteros, sin partirlos en términos */
+  let pre = null, preN = -1;
+  const protect = h => {
+    const P = SINCRO.protectNames || [];
+    if (P.length !== preN) { preN = P.length; pre = P.length ? new RegExp('(' + [...P].sort((a, b) => b.length - a.length).map(n => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null; }
+    const keep = []; return [pre ? h.replace(pre, m => { keep.push(m); return '\u0001' + (keep.length - 1) + '\u0002'; }) : h, keep];
+  };
   return function (text, { once = true } = {}) {
     const raw = String(text ?? ''); const low = raw.toLowerCase(); const used = new Set();
-    return esc(raw).replace(re, m => {
+    const [h, keep] = protect(esc(raw));
+    return h.replace(re, m => {
       const es = map[m]; if (!es) return m;
       if (used.has(m) && once) return m;
       used.add(m);
@@ -50,7 +58,7 @@ SINCRO.fmt = (function () {
       if (base.length > 3 && low.includes(base)) return m; /* ya está en español en el mismo texto */
       const k = SINCRO.defKey ? SINCRO.defKey(m) : null;
       return k ? `<span class="term has-def" role="button" tabindex="0" data-term="${esc(k)}" data-en="${esc(m)}"><span>${m}</span><small>(${esc(es)}) ⓘ</small></span>` : `<span class="term"><span>${m}</span><small>(${esc(es)})</small></span>`;
-    });
+    }).replace(/\u0001(\d+)\u0002/g, (_, i) => `<span class="pname">${keep[+i]}</span>`);
   };
 })();
 

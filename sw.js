@@ -1,8 +1,8 @@
 /* Sincro — service worker: la app funciona sin internet; las voces se guardan al escucharlas o al "Descargar todas las voces". */
-const VERSION = 'sincro-v4';
+const VERSION = 'sincro-v5';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'fonts/nunito-latin.woff2',
-  'js/core.js', 'js/delfi.js', 'js/terms.js', 'js/illus.js', 'js/pics.js', 'js/codes.js', 'js/defs.js', 'js/app.js', 'js/content/glossary.js', 'js/content/videos_b1.js', 'js/content/videos_b234.js',
+  'js/core.js', 'js/delfi.js', 'js/terms.js', 'js/illus.js', 'js/pics.js', 'js/codes.js', 'js/defs.js', 'js/app.js', 'js/content/glossary.js', 'js/content/vcases.js', 'js/content/videos_b1.js', 'js/content/videos_b234.js', 'js/content/zq_b234.js',
   ...Array.from({ length: 16 }, (_, i) => `js/content/u${String(i + 1).padStart(2, '0')}.js`),
   'img/icon-192.png', 'img/icon-512.png'
 ];
