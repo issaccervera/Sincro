@@ -24,7 +24,11 @@ const KEY = 'sincro.v1';
 const DEF = { sfx: true, onboarded: false, xl: false, autoRead: false, speed: 1, subs: true, music: true, xp: 0, hearts: 5, heartsDay: '', streak: 0, lastDay: '', days: {}, lessons: {}, qstats: {}, feedback: [], exams: [], medals: {} };
 let st;
 try { st = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { st = { ...DEF }; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+/* Guardar: varias llamadas seguidas (misma tarea) se juntan en una sola escritura; al ocultar la app se escribe ya */
+let saveQ = false;
+const saveNow = () => { saveQ = false; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+const save = () => { if (!saveQ) { saveQ = true; queueMicrotask(saveNow); } };
+addEventListener('pagehide', () => { if (saveQ) saveNow(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 if (st.speed && ![.8, 1, 1.25].includes(st.speed)) st.speed = st.speed < 1 ? .8 : 1.25;
 if (st.heartsDay !== dayStr()) { st.hearts = 5; st.heartsDay = dayStr(); save(); }
@@ -34,7 +38,7 @@ const setResume = r => { st.resume = Object.assign(r, { t: Date.now() }); save()
 const clearResume = id => { if (st.resume && (!id || st.resume.id === id)) { delete st.resume; save(); } };
 const resumeFor = id => { const r = st.resume; return r && r.id === id && Date.now() - r.t < 14 * 864e5 ? r : null; };
 let onHide = null; /* lo define el reproductor o el ejercicio abierto */
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (onHide) onHide(); else Voice.stop(); Music.stop(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (onHide) onHide(); else Voice.stop(); Music.stop(); if (saveQ) saveNow(); } });
 const applyXL = () => document.documentElement.classList.toggle('xl', !!st.xl);
 applyXL();
 
@@ -44,20 +48,34 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 /* ---------------- Audio: voz y música ---------------- */
 /* Las voces vienen empacadas por unidad (audio/packs/uNN.mp3 + index.json); cada audio se recorta como blob */
+/* Memoria acotada: solo 3 paquetes abiertos y 40 frases recortadas a la vez (la tableta no se queda sin memoria) */
 const Packs = {
-  index: null, bufs: {}, urls: {},
+  index: null, bufs: new Map(), urls: new Map(), MAXP: 3, MAXU: 40,
   async idx() { if (!this.index) { try { this.index = await (await fetch('audio/packs/index.json')).json(); } catch { this.index = null; return {}; } } return this.index; },
+  src(pack) { const v = this.index && this.index._v && this.index._v[pack]; return 'audio/packs/' + pack + '.mp3' + (v ? '?v=' + v : ''); },
+  buf(pack) {
+    let b = this.bufs.get(pack);
+    if (b) { this.bufs.delete(pack); this.bufs.set(pack, b); return b; }
+    b = fetch(this.src(pack)).then(r => { if (!r.ok) throw new Error('pack'); return r.arrayBuffer(); });
+    b.catch(() => this.bufs.delete(pack));
+    this.bufs.set(pack, b);
+    while (this.bufs.size > this.MAXP) this.bufs.delete(this.bufs.keys().next().value);
+    return b;
+  },
+  async warm(text) { const e = text && (await this.idx())[S.hash(text)]; if (e) this.buf(e[0]).catch(() => { }); },
   async url(text) {
-    const h = S.hash(text); if (this.urls[h]) return this.urls[h];
+    const h = S.hash(text); const u0 = this.urls.get(h); if (u0) { this.urls.delete(h); this.urls.set(h, u0); return u0; }
     const e = (await this.idx())[h]; if (!e) return 'audio/' + h + '.mp3';
-    if (!this.bufs[e[0]]) this.bufs[e[0]] = fetch('audio/packs/' + e[0] + '.mp3').then(r => { if (!r.ok) throw new Error('pack'); return r.arrayBuffer(); });
-    try { const ab = await this.bufs[e[0]]; return this.urls[h] = URL.createObjectURL(new Blob([ab.slice(e[1], e[1] + e[2])], { type: 'audio/mpeg' })); }
-    catch { delete this.bufs[e[0]]; return 'audio/' + h + '.mp3'; }
+    try {
+      const ab = await this.buf(e[0]); const u = URL.createObjectURL(new Blob([ab.slice(e[1], e[1] + e[2])], { type: 'audio/mpeg' }));
+      this.urls.set(h, u);
+      while (this.urls.size > this.MAXU) { const [k, old] = this.urls.entries().next().value; this.urls.delete(k); if (Voice.el.src !== old) URL.revokeObjectURL(old); }
+      return u;
+    } catch { return 'audio/' + h + '.mp3'; }
   }
 };
 const Voice = {
-  el: new Audio(), token: 0, synth: false, onUpdate: null,
-  url: t => 'audio/' + S.hash(t) + '.mp3',
+  el: new Audio(), token: 0, synth: false,
   stop() { this.token++; this.el.pause(); this.el.onended = this.el.onerror = this.el.ontimeupdate = null; if (window.speechSynthesis) speechSynthesis.cancel(); this.synth = false; Music.duck(false); },
   play(text, { onend, onprogress } = {}) {
     this.stop(); const my = ++this.token;
@@ -131,7 +149,7 @@ function sayButton(text) {
 function openTerm(key, en) {
   const d = S.defs[key]; if (!d) return; Sfx.pop();
   const es = (S.terms.find(t => t[0] === (en || key)) || S.terms.find(t => t[0] === key) || [])[1] || '';
-  const pic = d.img ? `<div class="q-img"><img src="img/${esc(d.img)}.png" alt=""></div>` : d.yt ? `<div class="flip" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img src="img/yt/${esc(d.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div>` : '';
+  const pic = d.img ? `<div class="q-img"><img decoding="async" src="img/${esc(d.img)}.png" alt=""></div>` : d.yt ? `<div class="flip" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img decoding="async" src="img/yt/${esc(d.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div>` : '';
   const q = encodeURIComponent('artistic swimming ' + (en || key));
   const s = sheet(`<div class="term-head">${delfi('q-delfi', 'wink')}<div><h2>${esc(en || key)}</h2><p class="term-es">${esc(es)}</p></div></div>
     <p class="term-def">${esc(d.d)}</p>${pic}
@@ -313,7 +331,7 @@ bind.learn = () => {
 
 function openLesson(L) {
   const seen = st.lessons[L.id]?.video, r = resumeFor(L.id);
-  Sfx.pop();
+  Sfx.pop(); Packs.warm(L.video[r && r.phase === 'video' ? r.scene : 0]?.say);
   const s = sheet(`<div class="center">${delfi('delfi', 'happy')}</div><h2>${esc(L.title)}</h2>
     <p class="muted">${esc(L.unitObj.title)} · Video de ${L.min} min · ${L.quiz.length} ejercicios</p>
     ${r ? `<button class="btn green" data-r>${ic('play')} <span>Continuar donde te quedaste<small class="btn-sub">${r.phase === 'video' ? `Video · escena ${r.scene + 1} de ${L.video.length}` : `Práctica · te faltan ${r.queue.length} ejercicios`}</small></span></button>` : ''}
@@ -350,12 +368,12 @@ function sceneHTML(sc) {
     case 'bullets': return h + `<div class="s-list">${sc.items.map((t, i) => `<div class="s-item r"><span class="n">${i + 1}</span><span>${F_(t)}</span></div>`).join('')}</div>`;
     case 'table': return h + `<div class="s-table"><table>${sc.rows.map(r => `<tr class="r">${r.map(c => `<td>${F_(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
     case 'big': return bubbles + h + `<div class="s-big"><b>${esc(sc.big)}</b><span>${F_(sc.small || '')}</span></div>`;
-    case 'img': return h + `<div class="s-img"><div class="pic"><img src="img/${esc(sc.img)}.png" alt="${esc(sc.h || '')}"></div><div class="cap">${F_(sc.cap || '')}</div></div>`;
+    case 'img': return h + `<div class="s-img"><div class="pic"><img decoding="async" src="img/${esc(sc.img)}.png" alt="${esc(sc.h || '')}"></div><div class="cap">${F_(sc.cap || '')}</div></div>`;
     case 'ill': return h + `<div class="s-img"><div class="pic">${S.ill[sc.ill] ? S.ill[sc.ill]() : ''}</div>${sc.cap ? `<div class="cap">${F_(sc.cap)}</div>` : ''}</div>`;
     case 'calc': return h + `<div class="s-calc">${sc.lines.map(l => `<div class="r">${esc(l)}</div>`).join('')}</div>`;
     case 'icons': return h + `<div class="ic-grid n${sc.cards.length}">${sc.cards.map(c => `<div class="ic-card r" style="--cc:${c.c || '#1CB0F6'}">${c.n !== undefined ? S.pic.number(c.n) : (S.pic[c.p] || '')}${c.b ? `<b>${F_(c.b)}</b>` : ''}<span>${F_(c.t || '')}</span></div>`).join('')}</div>`;
-    case 'photo': return `<div class="s-photo kb"><img src="img/yt/${esc(sc.yt)}_${esc(sc.f || 'sddefault')}.jpg" alt=""></div><div class="s-over">${h}${sc.tag ? `<span class="tag">${F_(sc.tag)}</span>` : ''}</div>`;
-    case 'clip': return `<div class="s-photo flip on-dark" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img src="img/yt/${esc(sc.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div><div class="s-over">${h}<span class="tag">${ic('play')} ${F_(sc.tag || 'Video oficial')}</span><a class="tag yt-link" href="https://youtu.be/${esc(sc.yt)}" target="_blank" rel="noopener">Ver completo</a></div>`;
+    case 'photo': return `<div class="s-photo kb"><img decoding="async" src="img/yt/${esc(sc.yt)}_${esc(sc.f || 'sddefault')}.jpg" alt=""></div><div class="s-over">${h}${sc.tag ? `<span class="tag">${F_(sc.tag)}</span>` : ''}</div>`;
+    case 'clip': return `<div class="s-photo flip on-dark" data-flip>${['sddefault', 'hq1', 'hq2', 'hq3'].map((f, i) => `<img decoding="async" src="img/yt/${esc(sc.yt)}_${f}.jpg" alt="" class="${i ? '' : 'on'}">`).join('')}</div><div class="s-over">${h}<span class="tag">${ic('play')} ${F_(sc.tag || 'Video oficial')}</span><a class="tag yt-link" href="https://youtu.be/${esc(sc.yt)}" target="_blank" rel="noopener">Ver completo</a></div>`;
     case 'count': return bubbles + h + `<div class="s-big"><b data-count="${sc.n}" data-suf="${esc(sc.suf || '')}">0${esc(sc.suf || '')}</b><span>${F_(sc.small || '')}</span></div>`;
     case 'vs': return h + `<div class="vs">${[sc.left, sc.right].map((x, j) => `<div class="vs-col r" style="--cc:${x.c || (j ? '#CE82FF' : '#1CB0F6')}">${S.pic[x.p] || ''}<b>${F_(x.t)}</b>${(x.items || []).map(t => `<span>${F_(t)}</span>`).join('')}</div>`).join('<div class="vs-mid">VS</div>')}</div>`;
     case 'dolphin': return bubbles + `<div class="s-delfi">${delfi('', sc.mood || 'wink')}<div class="say"><h3>${F_(sc.h || '')}</h3>${(sc.items || []).map(t => `<p class="r">${F_(t)}</p>`).join('')}${sc.joke ? `<p class="r joke">${esc(sc.joke)}</p>` : ''}</div></div>`;
@@ -365,12 +383,17 @@ function sceneHTML(sc) {
 /* Ajusta el tamaño de letra de la escena para que nada se salga de la tarjeta */
 function fitScene(stage) {
   const sc = stage.querySelector('.scene'); if (!sc) return;
-  let fs = Math.max(15, Math.min(24, stage.clientWidth / 34)); sc.style.fontSize = fs + 'px';
-  let guard = 0; while (sc.scrollHeight > sc.clientHeight + 1 && fs > 11 && guard++ < 30) { fs -= .75; sc.style.fontSize = fs + 'px'; }
+  const fits = f => { sc.style.fontSize = f + 'px'; return sc.scrollHeight <= sc.clientHeight + 1; };
+  const max = Math.max(15, Math.min(24, stage.clientWidth / 34));
+  if (fits(max)) return;
+  let lo = 11, hi = max; /* lo cabe (o es el mínimo), hi no cabe */
+  while (hi - lo > .4) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  sc.style.fontSize = lo + 'px';
 }
 function playVideo(L, afterQuiz = true, res = null) {
   const F = lessonFrame(); F.hearts.innerHTML = ''; if (!res) Music.start();
-  let i = 0, playing = !res, advanceT, spoken = -1;
+  let i = 0, playing = !res, advanceT, spoken = -1, closed = false, ro = null, lastW = 0;
+  const close0 = F.close; F.close = () => { closed = true; playing = false; clearTimeout(advanceT); if (ro) ro.disconnect(); close0(); };
   const scenes = L.video;
   F.body.innerHTML = `<div class="player">
     <div class="stage" aria-live="polite"></div>
@@ -390,11 +413,14 @@ function playVideo(L, afterQuiz = true, res = null) {
   const heard = new Set(res ? (res.heard || []).filter(k => k !== res.scene) : []); let sceneDone = false;
   spLabel();
   const reveal = f => { const r = $$('.r', stage); const n = r.length; if (!n) return; const k = Math.min(n, 1 + Math.floor(f * n * 1.05)); r.forEach((x, j) => x.classList.toggle('on', j < k)); };
+  const preload = sc => { if (!sc) return; if (sc.img) new Image().src = 'img/' + sc.img + '.png'; if (sc.yt) (sc.v === 'clip' ? ['sddefault', 'hq1', 'hq2', 'hq3'] : [sc.f || 'sddefault']).forEach(f => { new Image().src = 'img/yt/' + sc.yt + '_' + f + '.jpg'; }); };
   function show(k, nav) {
+    if (closed) return;
     clearTimeout(advanceT); Voice.stop(); i = Math.max(0, Math.min(scenes.length - 1, k)); const sc = scenes[i];
     const replay = nav && heard.has(i);
     if (replay) { playing = false; pp.innerHTML = ic('play'); }
-    stage.innerHTML = `<div class="scene sc-${sc.v}">${sceneHTML(sc)}</div>`; fitScene(stage); if (k) Sfx.whoosh();
+    stage.innerHTML = `<div class="scene sc-${sc.v}">${sceneHTML(sc)}</div>`; fitScene(stage); lastW = stage.clientWidth; if (k) Sfx.whoosh();
+    preload(scenes[i + 1]); if (scenes[i + 1]) Packs.warm(scenes[i + 1].say);
     const fl = $('[data-flip]', stage); if (fl) flipbook(fl, 1100);
     const cnt = $('[data-count]', stage); if (cnt) { const n = +cnt.dataset.count, t0 = performance.now(); const step = t => { const f = Math.min(1, (t - t0) / 1200); cnt.textContent = Math.round(n * (1 - Math.pow(1 - f, 3))) + cnt.dataset.suf; if (f < 1 && cnt.isConnected) requestAnimationFrame(step); else if (f >= 1) Sfx.pop(); }; requestAnimationFrame(step); }
     cap.innerHTML = esc(sc.say) + (replay ? `<button class="btn small ghost listen" data-listen>${ic('sound')} Escuchar otra vez</button>` : '');
@@ -405,10 +431,11 @@ function playVideo(L, afterQuiz = true, res = null) {
     F.bar.style.width = (100 * (i + 1) / scenes.length) + '%';
     reveal(0);
     sceneDone = false; spoken = playing ? i : -1;
-    if (playing) Voice.play(sc.say, { onprogress: reveal, onend: () => { reveal(1); sceneDone = true; advanceT = setTimeout(() => { if (!playing) return; if (i < scenes.length - 1) show(i + 1); else end(); }, 900); } });
+    if (playing) Voice.play(sc.say, { onprogress: reveal, onend: () => { reveal(1); sceneDone = true; advanceT = setTimeout(() => { if (!playing || closed) return; if (i < scenes.length - 1) show(i + 1); else end(); }, 900); } });
     else reveal(1);
   }
   function end() {
+    if (closed) return;
     playing = false; pp.innerHTML = ic('play');
     st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true });
     setResume({ id: L.id, phase: 'quiz', queue: shuffle(L.quiz).map(q => q.id), doneN: 0, wrong: [], streakQ: 0 });
@@ -428,7 +455,7 @@ function playVideo(L, afterQuiz = true, res = null) {
   $('[data-skip]', F.foot).onclick = () => { F.close(); Music.stop(); st.lessons[L.id] = Object.assign(st.lessons[L.id] || {}, { video: true }); save(); startLessonQuiz(L); };
   F.x.onclick = () => { F.close(); Music.stop(); if (st.resume) { st.resume.quit = true; save(); } render(); };
   onHide = () => { if (playing) pp.click(); };
-  const ro = new ResizeObserver(() => fitScene(stage)); ro.observe(stage);
+  ro = new ResizeObserver(() => { if (stage.clientWidth !== lastW) { lastW = stage.clientWidth; fitScene(stage); } }); ro.observe(stage);
   if (res) { pp.innerHTML = ic('play'); show(res.scene); toast('¡Aquí te quedaste! Toca ▶ para seguir.'); }
   else show(0);
 }
@@ -522,7 +549,7 @@ function runQuiz(opt) {
     } else { xp = 5; markDay(null, xp); }
     const news = checkMedals();
     Music.start(); confetti(); Sfx.win(); Voice.play(S.extraSpeech[1]);
-    const nl = nextLesson();
+    const P = examPlan(); const nl = (P && P.todo[0]) || nextLesson();
     F.bar.style.width = '100%'; F.hearts.innerHTML = '';
     F.body.innerHTML = `<div class="done-screen">${delfi('delfi', 'happy')}<h2>${opt.mode === 'lesson' ? '¡Lección completada!' : '¡Repaso terminado!'}</h2>
       <p class="muted">${esc(pick(S.doneJokes))}</p><div class="tiles"><div class="tile gold"><small>Estrellas</small><b>+${xp}</b></div><div class="tile green"><small>Aciertos</small><b>${acc}%</b></div><div class="tile red"><small>Racha</small><b>${streakNow()} ${streakNow() === 1 ? 'día' : 'días'}</b></div></div>
@@ -549,7 +576,7 @@ function confetti() {
 
 /* Cada tipo de pregunta devuelve { ready, check, lock, given } */
 function renderQ(q, F, changed) {
-  const pic = q.photo ? `<div class="q-photo"><img src="img/yt/${esc(q.photo)}_sddefault.jpg" alt="Cuadro del video oficial"><a class="btn ghost small" href="https://youtu.be/${esc(q.photo)}" target="_blank" rel="noopener">${ic('video')} Ver el video otra vez</a></div>` : q.hint && S.ill[q.hint] ? `<div class="q-img">${S.ill[q.hint]()}${q.cap ? `<div class="q-img-cap">${F_(q.cap)}</div>` : ''}</div>` : '';
+  const pic = q.photo ? `<div class="q-photo"><img decoding="async" src="img/yt/${esc(q.photo)}_sddefault.jpg" alt="Cuadro del video oficial"><a class="btn ghost small" href="https://youtu.be/${esc(q.photo)}" target="_blank" rel="noopener">${ic('video')} Ver el video otra vez</a></div>` : q.hint && S.ill[q.hint] ? `<div class="q-img">${S.ill[q.hint]()}${q.cap ? `<div class="q-img-cap">${F_(q.cap)}</div>` : ''}</div>` : '';
   F.body.innerHTML = `<div class="q-wrap"><div class="q-kind">${ic(KICON[q.t] || 'star')}${esc(KIND[q.t] || '')}</div>
     <div class="q-head">${delfi('q-delfi', 'think')}<div class="q-bubble">${q.c ? `<div class="q-ctx">${F_(q.c)}</div>` : ''}<div class="q-text"></div><div class="q-tools"></div></div></div>${pic}<div data-area></div></div>`;
   const qt = $('.q-text', F.body), area = $('[data-area]', F.body);
@@ -560,7 +587,7 @@ function renderQ(q, F, changed) {
   const choose = () => $$('.opt', area).forEach(b => b.onclick = () => { $$('.opt', area).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = +b.dataset.i; if (q.t === 'fill') $('.blank', qt).innerHTML = F_(q.o[sel]); changed(); });
   if (q.t === 'mc' || q.t === 'fill' || q.t === 'img' || q.t === 'yt') {
     let pre = '';
-    if (q.t === 'img') pre = `<div class="q-img"><img src="img/${esc(q.img)}.png" alt="Dibujo del reglamento"></div><div style="height:16px"></div>`;
+    if (q.t === 'img') pre = `<div class="q-img"><img decoding="async" src="img/${esc(q.img)}.png" alt="Dibujo del reglamento"></div><div style="height:16px"></div>`;
     if (q.t === 'yt') pre = `<div class="yt">${EMBED ? '' : '<p class="muted">Toca el botón para ver el video oficial; luego regresa aquí a contestar.</p>'}<div class="yt-frame" ${EMBED ? '' : 'hidden'}><iframe src="https://www.youtube-nocookie.com/embed/${esc(q.yt)}?rel=0&playsinline=1" title="Video oficial" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><a class="btn ghost small" href="https://youtu.be/${esc(q.yt)}" target="_blank" rel="noopener">${ic('video')} Abrir en YouTube</a></div><div style="height:16px"></div>`;
     area.innerHTML = pre + optsHTML(q.o); choose();
     return {
@@ -628,7 +655,7 @@ function videoCases(yt) {
   Sfx.pop();
   const s = sheet(`<h2>${ic('video')} Juzga con video</h2>
     <p class="muted">${esc(kind)}. Mira el video oficial con ojos de jueza: posición de inicio, cada movimiento y cómo termina. Luego contestas ${items.length} preguntas.</p>
-    <div class="q-photo big">${EMBED ? `<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(c.yt)}?rel=0&playsinline=1" title="Video oficial" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : `<img src="img/yt/${esc(c.yt)}_sddefault.jpg" alt="Cuadro del video oficial">`}</div>
+    <div class="q-photo big">${EMBED ? `<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(c.yt)}?rel=0&playsinline=1" title="Video oficial" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : `<img decoding="async" src="img/yt/${esc(c.yt)}_sddefault.jpg" alt="Cuadro del video oficial">`}</div>
     <a class="btn ${EMBED ? 'ghost small' : ''}" href="https://youtu.be/${esc(c.yt)}" target="_blank" rel="noopener" data-watch>${ic('play')} ${EMBED ? 'Abrir en YouTube' : 'Ver el video oficial'}</a>${EMBED ? '' : '<p class="muted center" style="font-size:.9rem">Se abre en YouTube. Al terminar, regresa a Sincro.</p>'}
     <button class="btn green" data-go>${ic('exam')} ¡Listo, a juzgar!</button>`);
   $('[data-go]', s.el).onclick = () => { s.close(); runQuiz({ items, mode: 'review', onDone: () => { st.vcases[c.yt] = (st.vcases[c.yt] || 0) + 1; save(); } }); };
@@ -642,9 +669,9 @@ function buildExam(n) {
   return shuffle(out);
 }
 function examResult(F, opt, answers) {
-  const right = answers.filter(a => a.ok).length; const n = answers.length || 1;
+  const right = answers.filter(a => a.ok).length; const n = opt.items.length || 1; const missing = Math.max(0, opt.items.length - answers.length);
   const score = Math.round(100 * right / n) / 10;
-  st.exams.push({ when: dayStr(), kind: opt.examKind, score, right, n: answers.length }); markDay(null, 10 + right);
+  st.exams.push({ when: dayStr(), kind: opt.examKind, score, right, n }); markDay(null, 10 + right);
   const news = checkMedals();
   const pass = score >= 5;
   if (pass) confetti();
@@ -652,10 +679,10 @@ function examResult(F, opt, answers) {
   if (pass) Sfx.win(); else Sfx.heart();
   F.body.innerHTML = `<div class="done-screen">${delfi('delfi', score >= 8 ? 'happy' : pass ? 'wink' : 'think')}<p class="muted">Tu calificación</p><div class="result-big">${score.toFixed(1)}</div>
     <h2>${score >= 8 ? '¡Excelente, vas lista!' : pass ? '¡Aprobada! Sigamos subiendo.' : 'Vamos a repasar juntas.'}</h2>
-    <p class="muted">${right} de ${answers.length} correctas · Mínimo para aprobar: 5 · Tu meta: 8</p>
+    <p class="muted">${right} de ${n} correctas${missing ? ` · ${missing} sin contestar (se acabó el tiempo)` : ''} · Mínimo para aprobar: 5 · Tu meta: 8</p>
     ${news.map(x => `<div class="note">${ic('crown')} ¡Nueva medalla: <b>${esc(x)}</b>!</div>`).join('')}</div>
     <h3 class="section-title">Revisa tus respuestas</h3>
-    <div class="list">${answers.map((a, i) => `<div class="review-item ${a.ok ? '' : 'bad'}"><b>${i + 1}. ${esc(a.q.q.replace('___', '…'))}</b>${a.ok ? `<span class="ans">✓ ${esc(rightAnswerText(a.q) || a.given)}</span>` : `<span>Tu respuesta: ${esc(a.given ?? '—')}</span><span class="ans">Correcta: ${esc(rightAnswerText(a.q))}</span>`}${a.q.x ? `<span class="muted">${esc(a.q.x)}</span>` : ''}</div>`).join('')}</div>`;
+    <div class="list">${answers.map((a, i) => `<div class="review-item ${a.ok ? '' : 'bad'}"><b>${i + 1}. ${a.q.c ? esc(a.q.c) + ' ' : ''}${esc(a.q.q.replace('___', '…'))}</b>${a.ok ? `<span class="ans">✓ ${esc(rightAnswerText(a.q) || a.given)}</span>` : `<span>Tu respuesta: ${esc(a.given ?? '—')}</span><span class="ans">Correcta: ${esc(rightAnswerText(a.q))}</span>`}${a.q.x ? `<span class="muted">${esc(a.q.x)}</span>` : ''}</div>`).join('')}</div>`;
   F.foot.innerHTML = `<div class="gap">${answers.some(a => !a.ok) ? `<button class="btn" data-fix>${ic('review')} Practicar las que fallé</button>` : ''}<button class="btn ghost" data-home>Volver</button></div>`;
   $('[data-home]', F.foot).onclick = () => { F.close(); tab = 'exam'; render(); };
   const fx = $('[data-fix]', F.foot); if (fx) fx.onclick = () => { F.close(); runQuiz({ items: answers.filter(a => !a.ok).map(a => a.q), mode: 'review' }); };
@@ -860,14 +887,9 @@ bind.me = () => {
   $('[data-intro]').onclick = () => onboarding(true);
   $('[data-reset]').onclick = async () => { if (await confirmBox('¿Borrar todo tu avance?', 'Se borrarán lecciones, estrellas, racha y medallas. No se puede deshacer.', 'Sí, borrar todo')) { const keep = { xl: st.xl, speed: st.speed, autoRead: st.autoRead, subs: st.subs, music: st.music, onboarded: true, feedback: st.feedback }; st = Object.assign({}, DEF, keep); save(); render(); toast('Listo, empezamos de nuevo.'); } };
 };
-function allSpeechTexts() {
-  const t = new Set(S.extraSpeech);
-  ALL.forEach(L => { L.video.forEach(s => t.add(s.say)); L.quiz.forEach(q => { t.add(S.questionSpeech(q)); if (q.x) t.add(q.x); }); });
-  return [...t];
-}
 async function downloadAll() {
-  const packs = [...new Set(Object.values(await Packs.idx()).map(e => e[0]))];
-  const urls = ['audio/music.mp3', 'audio/packs/index.json', ...packs.map(p => 'audio/packs/' + p + '.mp3')];
+  const idx = await Packs.idx(); const packs = [...new Set(Object.entries(idx).filter(([k]) => k !== '_v').map(([, e]) => e[0]))];
+  const urls = ['audio/music.mp3', ...packs.map(p => Packs.src(p))];
   const s = sheet(`<h2>Descargando voces…</h2><p class="muted">Deja la app abierta. Tarda unos minutos con buen internet.</p><div class="bar"><i></i></div><p class="center" data-p>0%</p>`, { dismiss: false });
   let n = 0, fail = 0; const bar = $('.bar i', s.el), p = $('[data-p]', s.el);
   const work = async () => { while (urls.length) { const u = urls.shift(); try { const r = await fetch(u); if (!r.ok) fail++; } catch { fail++; } n++; const pc = Math.round(100 * n / (n + urls.length)); bar.style.width = pc + '%'; p.textContent = pc + '%'; } };
@@ -887,7 +909,6 @@ function onboarding(again) {
   const show = () => {
     if (s) s.close();
     s = sheet(steps[k](), { dismiss: false });
-    if (k === 0) setTimeout(() => {}, 0);
     $$('[data-xl]', s.el).forEach(b => b.onclick = () => { st.xl = b.dataset.xl === '1'; save(); applyXL(); show(); });
     const inst = $('[data-inst]', s.el); if (inst) inst.onclick = () => { installEvt && installEvt.prompt(); installEvt = null; };
     $('[data-n]', s.el).onclick = () => {

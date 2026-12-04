@@ -17,11 +17,6 @@ SINCRO.delfi = function (mood = 'normal', cls = 'delfi') {
     think: `<path d="M124 138 L148 134" stroke="#0B2E4F" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
   }[mood] || '';
   return `<svg class="${cls} mood-${mood}" viewBox="0 0 200 200" aria-hidden="true">
-  <defs>
-    <linearGradient id="dbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ED8F0"/><stop offset="1" stop-color="#1E9BD7"/></linearGradient>
-    <linearGradient id="dcap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8DB8"/><stop offset="1" stop-color="#F0569A"/></linearGradient>
-    <linearGradient id="dwater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FD2E6"/><stop offset="1" stop-color="#0B8FB8"/></linearGradient>
-  </defs>
   <g class="d-body">
     <path class="d-fin" d="M46 122 C26 104 22 82 30 62 C42 84 54 98 70 106 Z" fill="#1E8CC6"/>
     <path d="M40 176 C34 120 50 64 104 58 C150 54 176 86 178 118 C180 150 168 176 160 186 L48 186 Z" fill="url(#dbody)"/>

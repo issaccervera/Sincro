@@ -92,7 +92,7 @@ svg { display: block; }
 .countdown { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--gold-l); border: 2px solid #FFE58A; font-weight: 900; color: #946C00; }
 .countdown b { font-size: 1.5rem; color: #E58A00; }
 
-.unit { margin-top: 26px; }
+.unit { margin-top: 26px; content-visibility: auto; contain-intrinsic-size: auto 560px; } /* las unidades fuera de pantalla no se dibujan */
 .unit-head { position: sticky; top: 66px; z-index: 10; border-radius: 16px; padding: 12px 16px; color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); display: flex; align-items: center; gap: 12px; }
 .unit-head .uh-t { flex: 1; display: grid; gap: 1px; }
 .unit-head small { opacity: .9; font-weight: 900; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
@@ -101,6 +101,7 @@ svg { display: block; }
 .unit-head .uh-pct { font-weight: 1000; font-size: .9rem; background: rgba(255,255,255,.25); border-radius: 10px; padding: 4px 8px; }
 .path { position: relative; display: grid; gap: 22px; padding: 30px 0 12px; justify-items: center; }
 .node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 220px; transform: translateX(calc(var(--x, 0px) * var(--k, 1))); }
+.node.current { margin-top: 26px; } /* deja lugar a la etiqueta "¡Empieza aquí!" */
 .node-btn { position: relative; width: 78px; height: 72px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--c, var(--blue)); box-shadow: 0 8px 0 var(--cd, var(--blue-d)); transition: transform .08s, box-shadow .08s; }
 .node-btn:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--cd, var(--blue-d)); }
 .node-btn .ic { width: 36px; height: 36px; }
